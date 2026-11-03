@@ -125,6 +125,7 @@ $reports = $stmt->get_result();
 
     <p><a href="admin_comments.php">Manage Comments</a> |
         <a href="admin_users.php">Manage Users</a> |
+        <a href="admin_statistics.php">Statistics</a> |
         <a href="dashboard.php">← Back to Dashboard</a></p>
 
     <h1>Admin — Reported Stories 🚩</h1>

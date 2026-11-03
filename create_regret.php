@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 
@@ -43,6 +42,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $advice === ""
     ) {
         $error = "Please fill in all fields.";
+    } elseif (
+        mb_strlen($title) > 200 ||
+        mb_strlen($whatHappened) > 3000 || mb_strlen($myRegret) > 3000 ||
+        mb_strlen($lesson) > 3000 || mb_strlen($advice) > 3000
+    ) {
+        $error = "Title can have 200 characters and each text box 3000.";
     } elseif (
         !filter_var($categoryId, FILTER_VALIDATE_INT) ||
         (int) $categoryId < 1
@@ -220,7 +225,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         </div>
     <?php endif; ?>
 
-    <form method="POST" action="create_regret.php">
+    <form method="POST" action="create_regret.php" data-validate>
 
         <label for="category_id">Category</label>
 
@@ -245,7 +250,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <label for="title">Regret Title</label>
         <input
             type="text"
-            id="title"
+            id="title" data-counter
             name="title"
             maxlength="200"
             value="<?= htmlspecialchars($title) ?>"
@@ -255,7 +260,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         <label for="what_happened">What Happened?</label>
         <textarea
-            id="what_happened"
+            id="what_happened" maxlength="3000" data-counter
             name="what_happened"
             placeholder="Describe your experience..."
             required
@@ -263,7 +268,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         <label for="my_regret">My Regret</label>
         <textarea
-            id="my_regret"
+            id="my_regret" maxlength="3000" data-counter
             name="my_regret"
             placeholder="What do you regret about this experience?"
             required
@@ -271,7 +276,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         <label for="lesson">What I Learned</label>
         <textarea
-            id="lesson"
+            id="lesson" maxlength="3000" data-counter
             name="lesson"
             placeholder="What lesson did you learn?"
             required
@@ -279,7 +284,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         <label for="advice">Advice for Others</label>
         <textarea
-            id="advice"
+            id="advice" maxlength="3000" data-counter
             name="advice"
             placeholder="What advice would you give to others?"
             required
@@ -296,6 +301,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <p>&copy; 2026 Regret Exchange</p>
 </footer>
 
+<script src="js/validation.js"></script>
 </body>
 </html>
 

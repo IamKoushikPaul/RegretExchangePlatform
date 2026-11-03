@@ -1,8 +1,8 @@
-
 <?php
 session_start();
 
 require_once 'includes/database.php';
+require_once __DIR__ . '/includes/csrf.php';
 
 if (!isset($_GET['id']) || !ctype_digit($_GET['id'])) {
     header('Location: regrets.php');
@@ -198,6 +198,23 @@ $comments = $stmt->get_result();
             color: #2563eb;
         }
     </style>
+    <style>
+        .support-button.pop {
+            animation: supportPop 0.35s ease;
+        }
+
+        .support-message {
+            margin-top: 8px;
+            color: #b91c1c;
+            font-size: 14px;
+        }
+
+        @keyframes supportPop {
+            0%   { transform: scale(1); }
+            50%  { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+    </style>
 </head>
 
 <body>
@@ -268,13 +285,16 @@ $comments = $stmt->get_result();
     }
     ?>
 
-    <form action="support.php" method="GET">
+    <form action="support.php" method="POST" class="support-form">
+        <?= csrf_field() ?>
         <input type="hidden" name="id" value="<?= $regret_id ?>">
 
-        <button type="submit">
-            <?= $is_supported ? '❤️ Helpful (Supported)' : '🤍 Helpful' ?>
-            — <?= (int) $support_count['total'] ?>
+        <button type="submit" class="support-button">
+            <span class="support-label"><?= $is_supported ? '❤️ Helpful (Supported)' : '🤍 Helpful' ?></span>
+            — <span class="support-count"><?= (int) $support_count['total'] ?></span>
         </button>
+
+        <p class="support-message" role="status"></p>
     </form>
 </div>
     <div class="comments-box">
@@ -340,6 +360,7 @@ $comments = $stmt->get_result();
     </div>
 
 </div>
+<script src="js/support.js"></script>
 </body>
 </html>
 

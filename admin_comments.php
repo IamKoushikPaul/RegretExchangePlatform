@@ -223,6 +223,7 @@ $comments = $stmt->get_result();
     <p class="admin-links">
         <a href="admin_stories.php">Manage Stories</a>
         <a href="admin_users.php">Manage Users</a>
+        <a href="admin_statistics.php">Statistics</a>
         <a href="admin_reports.php">Manage Reports</a>
         <a href="dashboard.php">Dashboard</a>
     </p>

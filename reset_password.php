@@ -208,14 +208,14 @@ if ($userId !== null && $_SERVER["REQUEST_METHOD"] === "POST") {
         <div class="message error"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
 
-    <form method="POST" action="reset_password.php">
+    <form method="POST" action="reset_password.php" data-validate>
         <?= csrf_field() ?>
 
         <label for="password">New Password</label>
         <div class="password-wrap">
             <input
             type="password"
-            id="password"
+            id="password" data-strength
             name="password"
             minlength="8"
             required
@@ -231,7 +231,7 @@ if ($userId !== null && $_SERVER["REQUEST_METHOD"] === "POST") {
         <div class="password-wrap">
             <input
             type="password"
-            id="confirm_password"
+            id="confirm_password" data-match="password"
             name="confirm_password"
             minlength="8"
             required
@@ -275,6 +275,7 @@ if ($userId !== null && $_SERVER["REQUEST_METHOD"] === "POST") {
     });
 </script>
 
+<script src="js/validation.js"></script>
 </body>
 </html>
 <?php

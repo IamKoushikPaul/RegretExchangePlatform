@@ -105,6 +105,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($name === "" || $email === "" ||
         $password === "" || $confirmPassword === "") {
         $error = "All fields are required.";
+    } elseif (mb_strlen($name) > 100) {
+        $error = "Name cannot exceed 100 characters.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = "Please enter a valid email address.";
     } elseif (strlen($password) < 8) {
@@ -310,7 +312,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         </div>
     <?php endif; ?>
 
-    <form method="POST" action="register.php" enctype="multipart/form-data">
+    <form method="POST" action="register.php" enctype="multipart/form-data" data-validate>
         <label for="name">Full Name</label>
         <input
             type="text"
@@ -324,7 +326,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <label for="email">Email Address</label>
         <input
             type="email"
-            id="email"
+            id="email" data-validate-type="email"
             name="email"
             value="<?= htmlspecialchars($email) ?>"
             maxlength="150"
@@ -335,7 +337,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <div class="password-wrap">
             <input
             type="password"
-            id="password"
+            id="password" data-strength
             name="password"
             minlength="8"
             required
@@ -351,7 +353,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <div class="password-wrap">
             <input
             type="password"
-            id="confirm_password"
+            id="confirm_password" data-match="password"
             name="confirm_password"
             minlength="8"
             required
@@ -365,7 +367,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <label for="profile_picture">Profile Picture (optional)</label>
         <input
             type="file"
-            id="profile_picture"
+            id="profile_picture" data-preview data-max-mb="2"
             name="profile_picture"
             accept="image/jpeg,image/png,image/webp"
         >
@@ -406,6 +408,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     });
 </script>
 
+<script src="js/validation.js"></script>
 </body>
 </html>
 <?php

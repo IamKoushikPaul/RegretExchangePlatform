@@ -277,6 +277,7 @@ $users = $stmt->get_result();
         <a href="admin_stories.php">Manage Stories</a>
         <a href="admin_comments.php">Manage Comments</a>
         <a href="admin_reports.php">Manage Reports</a>
+        <a href="admin_statistics.php">Statistics</a>
         <a href="dashboard.php">Dashboard</a>
     </p>
 

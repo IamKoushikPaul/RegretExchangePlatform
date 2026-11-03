@@ -378,6 +378,10 @@ $myRegrets = $stmt->get_result();
             Admin User Management
         </a>
 
+        <a href="admin_statistics.php" class="button secondary">
+            Admin Statistics
+        </a>
+
     <?php endif; ?>
 
 </section>

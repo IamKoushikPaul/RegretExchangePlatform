@@ -66,6 +66,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     } elseif (mb_strlen($title) > 200) {
         $error = "Title cannot exceed 200 characters.";
     } elseif (
+        mb_strlen($whatHappened) > 3000 || mb_strlen($myRegret) > 3000 ||
+        mb_strlen($lesson) > 3000 || mb_strlen($advice) > 3000
+    ) {
+        $error = "Each text box can have at most 3000 characters.";
+    } elseif (
         !filter_var($categoryId, FILTER_VALIDATE_INT) ||
         (int) $categoryId < 1
     ) {
@@ -207,7 +212,7 @@ $categories = $conn->query("
         <div class="form-message"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
 
-    <form method="POST" action="edit_regret.php?id=<?= $regretId ?>">
+    <form method="POST" action="edit_regret.php?id=<?= $regretId ?>" data-validate>
         <?= csrf_field() ?>
 
         <label for="category_id">Category</label>
@@ -227,7 +232,7 @@ $categories = $conn->query("
         <label for="title">Regret Title</label>
         <input
             type="text"
-            id="title"
+            id="title" data-counter
             name="title"
             maxlength="200"
             value="<?= htmlspecialchars($title) ?>"
@@ -235,16 +240,16 @@ $categories = $conn->query("
         >
 
         <label for="what_happened">What Happened?</label>
-        <textarea id="what_happened" name="what_happened" required><?= htmlspecialchars($whatHappened) ?></textarea>
+        <textarea id="what_happened" maxlength="3000" data-counter name="what_happened" required><?= htmlspecialchars($whatHappened) ?></textarea>
 
         <label for="my_regret">My Regret</label>
-        <textarea id="my_regret" name="my_regret" required><?= htmlspecialchars($myRegret) ?></textarea>
+        <textarea id="my_regret" maxlength="3000" data-counter name="my_regret" required><?= htmlspecialchars($myRegret) ?></textarea>
 
         <label for="lesson">What I Learned</label>
-        <textarea id="lesson" name="lesson" required><?= htmlspecialchars($lesson) ?></textarea>
+        <textarea id="lesson" maxlength="3000" data-counter name="lesson" required><?= htmlspecialchars($lesson) ?></textarea>
 
         <label for="advice">Advice for Others</label>
-        <textarea id="advice" name="advice" required><?= htmlspecialchars($advice) ?></textarea>
+        <textarea id="advice" maxlength="3000" data-counter name="advice" required><?= htmlspecialchars($advice) ?></textarea>
 
         <div class="form-actions">
             <button type="submit" class="button primary">Save Changes</button>
@@ -258,6 +263,7 @@ $categories = $conn->query("
     <p>&copy; 2026 Regret Exchange</p>
 </footer>
 
+<script src="js/validation.js"></script>
 </body>
 </html>
 <?php

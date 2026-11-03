@@ -603,3 +603,95 @@ footer {
         animation: none;
     }
 }
+
+/* =========================================================
+   FORM HELPERS (live messages, strength bar, counter, preview)
+   ========================================================= */
+.field-msg {
+    display: block;
+    margin-top: 6px;
+    font-size: 13px;
+}
+
+.field-msg.bad {
+    color: #b91c1c;
+}
+
+.field-msg.good {
+    color: #15803d;
+}
+
+input.is-invalid,
+textarea.is-invalid,
+select.is-invalid {
+    border-color: #dc2626 !important;
+    outline-color: #dc2626;
+}
+
+input.is-valid,
+textarea.is-valid {
+    border-color: #16a34a !important;
+}
+
+.field-counter {
+    display: block;
+    margin-top: 4px;
+    text-align: right;
+    font-size: 12px;
+    color: #94a3b8;
+}
+
+.field-counter.warn {
+    color: #d97706;
+    font-weight: 700;
+}
+
+.strength {
+    margin-top: 8px;
+}
+
+.strength-bars {
+    display: flex;
+    gap: 6px;
+}
+
+.strength-bars span {
+    flex: 1;
+    height: 6px;
+    border-radius: 4px;
+    background: #e2e8f0;
+    transition: background 0.25s ease;
+}
+
+.strength-label {
+    margin-top: 4px;
+    font-size: 13px;
+    min-height: 18px;
+}
+
+.photo-preview {
+    display: block;
+    width: 96px;
+    height: 96px;
+    margin-top: 10px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid #ffffff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    animation: previewPop 0.35s ease;
+}
+
+.photo-preview[hidden] {
+    display: none;
+}
+
+@keyframes previewPop {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}

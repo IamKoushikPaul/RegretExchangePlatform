@@ -356,7 +356,7 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
         </p>
     </section>
 
-    <form method="POST" action="edit_profile.php" enctype="multipart/form-data">
+    <form method="POST" action="edit_profile.php" enctype="multipart/form-data" data-validate>
         <?= csrf_field() ?>
 
         <label for="profile_picture">Profile Picture</label>
@@ -377,7 +377,7 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
             <div style="flex: 1;">
                 <input
                     type="file"
-                    id="profile_picture"
+                    id="profile_picture" data-preview data-max-mb="2"
                     name="profile_picture"
                     accept="image/jpeg,image/png,image/webp"
                 >
@@ -397,7 +397,7 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
         <label for="name">Full Name</label>
         <input
             type="text"
-            id="name"
+            id="name" data-counter
             name="name"
             maxlength="100"
             value="<?= htmlspecialchars($user["name"]) ?>"
@@ -406,7 +406,7 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
 
         <label for="bio">About Me (Bio)</label>
         <textarea
-            id="bio"
+            id="bio" data-counter
             name="bio"
             maxlength="1000"
             placeholder="Write a little about yourself..."
@@ -431,6 +431,7 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
     <p>&copy; 2026 Regret Exchange</p>
 </footer>
 
+<script src="js/validation.js"></script>
 </body>
 </html>
 <?php

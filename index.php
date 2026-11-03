@@ -22,25 +22,25 @@ $aboutPhoto = photo_url("images/about.jpg");
 // first letter of the name is shown instead.
 $teamMembers = [
     [
-        "name"       => "Team Member 1",
-        "department" => "Department name",
+        "name"       => "Koushik Paul",
+        "department" => "CSE",
         "id"         => "Student ID",
-        "email"      => "member1@example.com",
+        "email"      => "Koushik2005paul@gmail.com",
         "photo"      => "images/team/member1.jpg",
     ],
     [
-        "name"       => "Team Member 2",
-        "department" => "Department name",
+        "name"       => "Mustasim Fuad",
+        "department" => "CSE",
         "id"         => "Student ID",
-        "email"      => "member2@example.com",
+        "email"      => "mustasimfuad14@gmail.com",
         "photo"      => "images/team/member2.jpg",
     ],
 ];
 
 $advisors = [
     [
-        "name"  => "Advisor Name",
-        "email" => "advisor@example.com",
+        "name"  => "Mad. Delwar Shahadat Dipu",
+        "email" => "deepu@nub.ac.bd",
         "photo" => "images/advisors/advisor1.jpg",
     ],
 ];
