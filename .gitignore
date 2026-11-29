@@ -1,6 +1,28 @@
-includes/database.php
+# ---------- Secrets: email and password files (NEVER push these) ----------
 includes/mail_config.php
-.vscode/
+includes/secrets.php
+.env
+
+# ---------- Real user data ----------
+# Profile pictures uploaded by users
+uploads/
+
+# Database backups made with phpMyAdmin Export (they contain real emails)
+backup*.sql
+*-backup.sql
+*_backup.sql
+localhost.sql
+
+# ---------- Test and editor files ----------
 test_db.php
-uploads/avatars/*
-!uploads/avatars/.htaccess
+test_mail.php
+
+# The admin setup file has a first password written inside
+create_admin.sql
+.vscode/
+.idea/
+
+# ---------- Computer junk ----------
+.DS_Store
+Thumbs.db
+*.log
