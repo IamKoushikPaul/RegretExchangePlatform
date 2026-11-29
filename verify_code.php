@@ -189,7 +189,7 @@ $devCode = $isLocal ? ($_SESSION["dev_code"] ?? "") : "";
 </head>
 <body>
 
-<?php require __DIR__ . "/includes/navbar.php"; ?>
+<?php $authKind = "verify"; require __DIR__ . "/includes/auth_side.php"; ?>
 
 <main class="login-container">
     <h1>Enter Verification Code</h1>
@@ -238,10 +238,8 @@ $devCode = $isLocal ? ($_SESSION["dev_code"] ?? "") : "";
     </p>
 </main>
 
-<footer class="footer">
-    <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
-</footer>
+</div>
+<script src="js/auth.js"></script>
 
 </body>
 </html>

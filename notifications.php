@@ -1,159 +1,477 @@
-
 <?php
 session_start();
 
-require_once 'includes/database.php';
+require_once __DIR__ . "/includes/database.php";
+require_once __DIR__ . "/includes/csrf.php";
 
-if (!isset($_SESSION['user_id'])) {
-    header('Location: login.php');
+if (!isset($_SESSION["user_id"])) {
+    header("Location: login.php");
     exit;
 }
 
-$user_id = (int) $_SESSION['user_id'];
+$userId = (int) $_SESSION["user_id"];
 
-// Mark a notification as read
-if (
-    $_SERVER['REQUEST_METHOD'] === 'POST' &&
-    isset($_POST['notification_id']) &&
-    ctype_digit($_POST['notification_id'])
-) {
-    $notification_id = (int) $_POST['notification_id'];
+// Which list to show: all or unread
+$filter = ($_GET["filter"] ?? "all") === "unread" ? "unread" : "all";
 
-    $stmt = $conn->prepare("
-        UPDATE notifications
-        SET is_read = 1
-        WHERE notification_id = ? AND user_id = ?
-    ");
+$messages = [
+    "read"     => "Marked as read.",
+    "read_all" => "All notifications marked as read.",
+    "deleted"  => "Notification deleted.",
+    "error"    => "Something went wrong. Please try again.",
+];
 
-    $stmt->bind_param("ii", $notification_id, $user_id);
-    $stmt->execute();
-    $stmt->close();
+// ---------- Actions: mark as read, mark all as read, delete ----------
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $action = $_POST["action"] ?? "";
+    $notificationId = filter_input(INPUT_POST, "notification_id", FILTER_VALIDATE_INT);
+    $result = "error";
 
-    header('Location: notifications.php');
+    if (csrf_valid()) {
+        if ($action === "read" && $notificationId) {
+            $stmt = $conn->prepare("
+                UPDATE notifications
+                SET is_read = 1
+                WHERE notification_id = ? AND user_id = ?
+            ");
+            $stmt->bind_param("ii", $notificationId, $userId);
+            $stmt->execute();
+            $stmt->close();
+            $result = "read";
+        } elseif ($action === "read_all") {
+            $stmt = $conn->prepare("
+                UPDATE notifications SET is_read = 1
+                WHERE user_id = ? AND is_read = 0
+            ");
+            $stmt->bind_param("i", $userId);
+            $stmt->execute();
+            $stmt->close();
+            $result = "read_all";
+        } elseif ($action === "delete" && $notificationId) {
+            $stmt = $conn->prepare("
+                DELETE FROM notifications
+                WHERE notification_id = ? AND user_id = ?
+            ");
+            $stmt->bind_param("ii", $notificationId, $userId);
+            $stmt->execute();
+            $stmt->close();
+            $result = "deleted";
+        }
+    }
+
+    $conn->close();
+    header("Location: notifications.php?filter=" . $filter . "&msg=" . $result);
     exit;
 }
 
-// Get user's notifications
+$message = $messages[$_GET["msg"] ?? ""] ?? "";
+$messageIsError = ($_GET["msg"] ?? "") === "error";
+
+// Totals for the tabs
 $stmt = $conn->prepare("
-    SELECT notification_id, message, is_read, created_at
+    SELECT COUNT(*) AS total, COALESCE(SUM(is_read = 0), 0) AS unread
     FROM notifications
     WHERE user_id = ?
-    ORDER BY created_at DESC
 ");
+$stmt->bind_param("i", $userId);
+$stmt->execute();
+$counts = $stmt->get_result()->fetch_assoc();
+$stmt->close();
 
-$stmt->bind_param("i", $user_id);
+$totalCount = (int) $counts["total"];
+$unreadCount = (int) $counts["unread"];
+
+// The list (time is measured by the database, so the clock always matches)
+$sql = "SELECT notification_id, message, is_read, created_at,
+               TIMESTAMPDIFF(SECOND, created_at, NOW()) AS seconds_ago
+        FROM notifications
+        WHERE user_id = ?";
+
+if ($filter === "unread") {
+    $sql .= " AND is_read = 0";
+}
+
+$sql .= " ORDER BY created_at DESC LIMIT 100";
+
+$stmt = $conn->prepare($sql);
+$stmt->bind_param("i", $userId);
 $stmt->execute();
 $notifications = $stmt->get_result();
-?>
 
+// "5 minutes ago", "2 days ago" ...
+function time_ago(int $seconds): string
+{
+    if ($seconds < 60) {
+        return "Just now";
+    }
+
+    $units = [
+        [31536000, "year"],
+        [2592000,  "month"],
+        [86400,    "day"],
+        [3600,     "hour"],
+        [60,       "minute"],
+    ];
+
+    foreach ($units as [$length, $name]) {
+        if ($seconds >= $length) {
+            $value = intdiv($seconds, $length);
+
+            return $value . " " . $name . ($value === 1 ? "" : "s") . " ago";
+        }
+    }
+
+    return "Just now";
+}
+
+// What kind of notification is this? (for the coloured label)
+function notification_type(string $message): array
+{
+    $text = strtolower($message);
+
+    if (str_starts_with($text, "announcement")) {
+        return ["Announcement", "purple"];
+    }
+
+    if (str_contains($text, "helpful") || str_contains($text, "support")) {
+        return ["Support", "purple"];
+    }
+
+    if (str_contains($text, "comment")) {
+        return ["Comment", "blue"];
+    }
+
+    if (
+        str_contains($text, "report") ||
+        str_contains($text, "hidden") ||
+        str_contains($text, "removed")
+    ) {
+        return ["Notice", "amber"];
+    }
+
+    return ["Update", "grey"];
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>My Notifications | Regret Exchange</title>
+    <title>Notifications | Regret Exchange</title>
+    <link rel="stylesheet" href="css/style.css">
 
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f6f9;
-            margin: 0;
-            padding: 25px;
-            color: #222;
+        .notify-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 20px;
         }
 
-        .container {
-            max-width: 800px;
-            margin: auto;
+        .notify-tabs {
+            display: flex;
+            gap: 10px;
         }
 
-        .notification {
-            background: white;
-            padding: 18px;
-            margin-bottom: 12px;
-            border-radius: 8px;
-            border-left: 5px solid #2563eb;
+        .notify-tabs a {
+            padding: 8px 18px;
+            border: 1px solid #dbe2f0;
+            border-radius: 999px;
+            background: #ffffff;
+            color: #334155;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
         }
 
-        .unread {
-            background: #eaf2ff;
+        .notify-tabs a:hover {
+            border-color: #6366f1;
+            color: #4f46e5;
         }
 
-        .read {
-            border-left-color: #aaa;
+        .notify-tabs a.active {
+            border-color: transparent;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: #ffffff;
+            box-shadow: 0 6px 14px rgba(99, 102, 241, 0.3);
         }
 
-        .date {
-            color: #666;
+        .notify-tabs .count {
+            margin-left: 6px;
+            padding: 1px 8px;
+            border-radius: 20px;
+            background: rgba(100, 116, 139, 0.15);
+            font-size: 12px;
+        }
+
+        .notify-tabs a.active .count {
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .notify-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .notice {
+            position: relative;
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+            padding: 18px 20px;
+            border: 1px solid #e2e8f0;
+            border-left: 5px solid #cbd5e1;
+            border-radius: 14px;
+            background: #ffffff;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .notice:hover {
+            transform: translateX(4px);
+            box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+        }
+
+        .notice.unread {
+            border-left-color: #6366f1;
+            background: linear-gradient(90deg, #eef2ff, #ffffff 60%);
+        }
+
+        .notice-dot {
+            flex-shrink: 0;
+            width: 12px;
+            height: 12px;
+            margin-top: 7px;
+            border-radius: 50%;
+            background: #cbd5e1;
+        }
+
+        .notice.unread .notice-dot {
+            background: #6366f1;
+            animation: dotPulse 2s ease-in-out infinite;
+        }
+
+        @keyframes dotPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.5); }
+            50%      { box-shadow: 0 0 0 7px rgba(99, 102, 241, 0); }
+        }
+
+        .notice-body {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .notice-body p {
+            margin: 0 0 6px;
+            color: #1e293b;
+            overflow-wrap: anywhere;
+        }
+
+        .notice.read .notice-body p {
+            color: #64748b;
+        }
+
+        .notice.unread .notice-body p {
+            font-weight: 600;
+        }
+
+        .notice-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            color: #94a3b8;
             font-size: 13px;
         }
 
-        button {
-            background: #2563eb;
-            color: white;
-            border: 0;
-            padding: 8px 12px;
-            border-radius: 5px;
-            cursor: pointer;
+        .ui-tag.purple { background: #f3e8ff; color: #6b21a8; }
+        .ui-tag.blue   { background: #dbeafe; color: #1d4ed8; }
+
+        .notice-actions {
+            display: flex;
+            flex-shrink: 0;
+            gap: 8px;
         }
 
-        a {
-            color: #2563eb;
+        .notice-actions form {
+            margin: 0;
+        }
+
+        .empty-box {
+            padding: 55px 20px;
+            text-align: center;
+        }
+
+        .empty-box h2 {
+            margin-bottom: 8px;
+        }
+
+        .empty-box p {
+            margin: 0 0 6px;
+            color: #64748b;
+        }
+
+        @media (max-width: 650px) {
+            .notice {
+                flex-direction: column;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .notice.unread .notice-dot {
+                animation: none;
+            }
         }
     </style>
 </head>
-
 <body>
-<div class="container">
 
-    <p><a href="dashboard.php">&larr; Back to Dashboard</a></p>
+<?php require __DIR__ . "/includes/page_bg.php"; ?>
+<?php require __DIR__ . "/includes/navbar.php"; ?>
 
-    <h1>My Notifications 🔔</h1>
+<main class="ui-page">
+
+    <section class="page-hero">
+        <span class="hero-eyebrow">Stay updated</span>
+        <h1>My Notifications</h1>
+        <p>
+            <?php if ($unreadCount > 0): ?>
+                You have <strong><?= $unreadCount ?></strong> unread
+                <?= $unreadCount === 1 ? "notification" : "notifications" ?>.
+            <?php else: ?>
+                You are all caught up. New activity on your stories will show here.
+            <?php endif; ?>
+        </p>
+
+        <?php if ($unreadCount > 0): ?>
+            <div class="page-hero-actions">
+                <form method="POST" action="notifications.php?filter=<?= $filter ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="read_all">
+                    <button type="submit" class="ui-btn light">Mark all as read</button>
+                </form>
+            </div>
+        <?php endif; ?>
+    </section>
+
+    <?php if ($message !== ""): ?>
+        <div class="alert <?= $messageIsError ? "alert-error" : "alert-success" ?>">
+            <div class="alert-text"><?= htmlspecialchars($message) ?></div>
+        </div>
+    <?php endif; ?>
+
+    <div class="notify-toolbar ui-in" style="--d: 0.1s;">
+        <nav class="notify-tabs">
+            <a
+                href="notifications.php?filter=all"
+                class="<?= $filter === "all" ? "active" : "" ?>"
+            >All <span class="count"><?= $totalCount ?></span></a>
+
+            <a
+                href="notifications.php?filter=unread"
+                class="<?= $filter === "unread" ? "active" : "" ?>"
+            >Unread <span class="count"><?= $unreadCount ?></span></a>
+        </nav>
+
+        <a href="dashboard.php" class="back-link" style="margin-bottom: 0;">
+            <span class="back-arrow" aria-hidden="true"></span>
+            <span>Back to Dashboard</span>
+        </a>
+    </div>
 
     <?php if ($notifications->num_rows > 0): ?>
 
-        <?php while ($notification = $notifications->fetch_assoc()): ?>
+        <section class="notify-list">
+            <?php $i = 0; ?>
+            <?php while ($notification = $notifications->fetch_assoc()): ?>
+                <?php
+                    $isRead = (int) $notification["is_read"] === 1;
+                    [$typeName, $typeColor] = notification_type($notification["message"]);
+                ?>
+                <article
+                    class="notice <?= $isRead ? "read" : "unread" ?> ui-in"
+                    style="--d: <?= min($i, 8) * 0.05 + 0.15 ?>s;"
+                >
+                    <span class="notice-dot"></span>
 
-            <div class="notification
-                <?= $notification['is_read'] ? 'read' : 'unread' ?>">
+                    <div class="notice-body">
+                        <p><?= htmlspecialchars($notification["message"]) ?></p>
 
-                <p>
-                    <?= htmlspecialchars($notification['message']) ?>
-                </p>
+                        <div class="notice-meta">
+                            <span class="ui-tag <?= $typeColor ?>"><?= $typeName ?></span>
+                            <span title="<?= htmlspecialchars(date(
+                                "d M Y, h:i A",
+                                strtotime($notification["created_at"])
+                            )) ?>">
+                                <?= time_ago((int) $notification["seconds_ago"]) ?>
+                            </span>
+                        </div>
+                    </div>
 
-                <p class="date">
-                    <?= htmlspecialchars($notification['created_at']) ?>
-                    —
-                    <?= $notification['is_read'] ? 'Read' : 'Unread' ?>
-                </p>
+                    <div class="notice-actions">
+                        <?php if (!$isRead): ?>
+                            <form method="POST" action="notifications.php?filter=<?= $filter ?>">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="action" value="read">
+                                <input
+                                    type="hidden"
+                                    name="notification_id"
+                                    value="<?= (int) $notification["notification_id"] ?>"
+                                >
+                                <button type="submit" class="ui-btn outline small">
+                                    Mark as read
+                                </button>
+                            </form>
+                        <?php endif; ?>
 
-                <?php if (!$notification['is_read']): ?>
-                    <form method="POST">
-                        <input
-                            type="hidden"
-                            name="notification_id"
-                            value="<?= (int) $notification['notification_id'] ?>"
+                        <form
+                            method="POST"
+                            action="notifications.php?filter=<?= $filter ?>"
+                            onsubmit="return confirm('Delete this notification?');"
                         >
-
-                        <button type="submit">Mark as Read</button>
-                    </form>
-                <?php endif; ?>
-
-            </div>
-
-        <?php endwhile; ?>
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="action" value="delete">
+                            <input
+                                type="hidden"
+                                name="notification_id"
+                                value="<?= (int) $notification["notification_id"] ?>"
+                            >
+                            <button type="submit" class="ui-btn danger small">Delete</button>
+                        </form>
+                    </div>
+                </article>
+                <?php $i++; ?>
+            <?php endwhile; ?>
+        </section>
 
     <?php else: ?>
 
-        <p>No notifications yet.</p>
+        <section class="ui-card empty-box ui-in" style="--d: 0.15s;">
+            <?php if ($filter === "unread"): ?>
+                <h2>No unread notifications</h2>
+                <p>You have read everything. Nice work!</p>
+                <p><a href="notifications.php?filter=all">See all notifications</a></p>
+            <?php else: ?>
+                <h2>No notifications yet</h2>
+                <p>When someone finds your story helpful or comments on it,</p>
+                <p>you will see it here.</p>
+            <?php endif; ?>
+        </section>
 
     <?php endif; ?>
 
-</div>
+</main>
+
+<footer class="footer">
+    <p>Learn from mistakes. Grow from experiences.</p>
+    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
+</footer>
+
+<script src="js/ui.js"></script>
 </body>
 </html>
-
 <?php
 $stmt->close();
 $conn->close();

@@ -294,7 +294,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 </head>
 <body>
 
-<?php require __DIR__ . "/includes/navbar.php"; ?>
+<?php $authKind = "register"; require __DIR__ . "/includes/auth_side.php"; ?>
 
 <main class="register-container">
     <h1>Create Account</h1>
@@ -385,10 +385,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     </p>
 </main>
 
-<footer class="footer">
-    <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
-</footer>
+</div>
+<script src="js/auth.js"></script>
 
 
 <script>

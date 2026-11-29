@@ -4,16 +4,74 @@ session_start();
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 
-// Only admin can access this page
-if (
-    !isset($_SESSION["user_id"]) ||
-    ($_SESSION["user_role"] ?? "") !== "admin"
-) {
-    header("Location: admin_login.php");
-    exit;
-}
+require_once __DIR__ . "/includes/admin_guard.php";
 
 $adminId = (int) $_SESSION["user_id"];
+
+// Delete a normal user and everything that belongs to them
+function delete_user_as_admin(mysqli $conn, int $userId): string
+{
+    // Only normal users can be deleted, never admins
+    $stmt = $conn->prepare(
+        "SELECT profile_picture FROM users WHERE user_id = ? AND role = 'user'"
+    );
+    $stmt->bind_param("i", $userId);
+    $stmt->execute();
+    $user = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$user) {
+        return "error";
+    }
+
+    try {
+        $conn->begin_transaction();
+
+        // Comments, votes and reports on this user's stories
+        foreach (["comments", "supports", "reports"] as $table) {
+            $stmt = $conn->prepare("
+                DELETE FROM $table
+                WHERE regret_id IN (SELECT regret_id FROM regrets WHERE user_id = ?)
+            ");
+            $stmt->bind_param("i", $userId);
+            $stmt->execute();
+            $stmt->close();
+        }
+
+        // Things this user did on other stories, and their alerts
+        foreach (["comments", "supports", "reports", "notifications"] as $table) {
+            $stmt = $conn->prepare("DELETE FROM $table WHERE user_id = ?");
+            $stmt->bind_param("i", $userId);
+            $stmt->execute();
+            $stmt->close();
+        }
+
+        $stmt = $conn->prepare("DELETE FROM regrets WHERE user_id = ?");
+        $stmt->bind_param("i", $userId);
+        $stmt->execute();
+        $stmt->close();
+
+        $stmt = $conn->prepare("DELETE FROM users WHERE user_id = ? AND role = 'user'");
+        $stmt->bind_param("i", $userId);
+        $stmt->execute();
+        $stmt->close();
+
+        $conn->commit();
+    } catch (Throwable $e) {
+        $conn->rollback();
+
+        return "error";
+    }
+
+    // Remove the profile picture file too
+    $file = $user["profile_picture"] ?? "";
+
+    if ($file && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $file)) {
+        @unlink(__DIR__ . "/uploads/avatars/" . $file);
+    }
+
+    return "deleted";
+}
 
 // Which users to show: all, active or blocked
 $filter = $_GET["status"] ?? "all";
@@ -26,6 +84,9 @@ $search = mb_substr(trim($_GET["q"] ?? ""), 0, 100);
 $messages = [
     "blocked"   => "User blocked. They can no longer use their account.",
     "unblocked" => "User unblocked. They can log in again.",
+    "deleted"   => "User and all their stories, comments and votes were deleted.",
+    "promoted"  => "This user is now an admin.",
+    "demoted"   => "This admin is now a normal user.",
     "error"     => "Could not change this user. Please try again.",
 ];
 
@@ -36,6 +97,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $result = "error";
 
     if (
+        csrf_valid() &&
+        $userId && $userId > 0 &&
+        $userId !== $adminId &&
+        ($action === "block" || $action === "unblock" || $action === "delete")
+    ) {
+        if ($action === "delete") {
+            $result = delete_user_as_admin($conn, $userId);
+        }
+    }
+
+    if (
+        $result === "error" &&
+        $action !== "delete" &&
         csrf_valid() &&
         $userId && $userId > 0 &&
         $userId !== $adminId &&
@@ -59,6 +133,36 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $stmt->close();
     }
 
+    // Give or take away the admin role (never for yourself)
+    if (
+        $result === "error" &&
+        csrf_valid() &&
+        $userId && $userId > 0 &&
+        $userId !== $adminId &&
+        ($action === "make_admin" || $action === "remove_admin")
+    ) {
+        if ($action === "make_admin") {
+            $stmt = $conn->prepare("
+                UPDATE users SET role = 'admin'
+                WHERE user_id = ? AND role = 'user' AND status = 'active'
+            ");
+        } else {
+            $stmt = $conn->prepare("
+                UPDATE users SET role = 'user'
+                WHERE user_id = ? AND role = 'admin'
+            ");
+        }
+
+        $stmt->bind_param("i", $userId);
+        $stmt->execute();
+
+        if ($stmt->affected_rows > 0) {
+            $result = $action === "make_admin" ? "promoted" : "demoted";
+        }
+
+        $stmt->close();
+    }
+
     $conn->close();
     header(
         "Location: admin_users.php?status=" . urlencode($filter)
@@ -67,6 +171,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     );
     exit;
 }
+
+// Numbers shown in the cards at the top
+$userNumbers = $conn->query("
+    SELECT COUNT(*) AS total,
+           COALESCE(SUM(status = 'active'), 0)  AS active,
+           COALESCE(SUM(status = 'blocked'), 0) AS blocked,
+           COALESCE(SUM(role = 'admin'), 0)     AS admins,
+           COALESCE(SUM(created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)), 0) AS new_week
+    FROM users
+")->fetch_assoc();
 
 $message = $messages[$_GET["msg"] ?? ""] ?? "";
 
@@ -77,6 +191,7 @@ $sql = "SELECT
             u.email,
             u.role,
             u.status,
+            u.profile_picture,
             u.created_at,
             (SELECT COUNT(*) FROM regrets r
               WHERE r.user_id = u.user_id) AS regret_count,
@@ -102,6 +217,50 @@ if ($search !== "") {
 }
 
 $sql .= " ORDER BY u.created_at DESC LIMIT 200";
+
+// Download the list as a CSV file (opens in Excel)
+if (($_GET["export"] ?? "") === "csv") {
+    // A cell that starts with = + - @ could run as a formula in Excel
+    $safe = function ($value): string {
+        $value = (string) $value;
+
+        return preg_match('/^[=+\-@\t\r]/', $value) ? "'" . $value : $value;
+    };
+
+    $exportStmt = $conn->prepare(str_replace(" LIMIT 200", "", $sql));
+
+    if ($params) {
+        $exportStmt->bind_param($types, ...$params);
+    }
+
+    $exportStmt->execute();
+    $exportRows = $exportStmt->get_result();
+
+    header("Content-Type: text/csv; charset=utf-8");
+    header("Content-Disposition: attachment; filename=users-" . date("Y-m-d") . ".csv");
+
+    echo "\xEF\xBB\xBF"; // so Excel reads the letters correctly
+    $out = fopen("php://output", "w");
+
+    fputcsv($out, ["ID", "Name", "Email", "Role", "Status", "Stories", "Comments", "Joined"]);
+
+    while ($row = $exportRows->fetch_assoc()) {
+        fputcsv($out, [
+            $row["user_id"],
+            $safe($row["name"]),
+            $safe($row["email"]),
+            $row["role"],
+            $row["status"],
+            $row["regret_count"],
+            $row["comment_count"],
+            $row["created_at"],
+        ]);
+    }
+
+    fclose($out);
+    $conn->close();
+    exit;
+}
 
 $stmt = $conn->prepare($sql);
 
@@ -263,23 +422,85 @@ $users = $stmt->get_result();
             color: #94a3b8;
             font-size: 13px;
         }
+
+        .user-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        .user-card {
+            padding: 16px;
+            text-align: center;
+        }
+
+        .user-card strong {
+            display: block;
+            color: #4f46e5;
+            font-size: 30px;
+            line-height: 1.2;
+        }
+
+        .user-card.green strong { color: #16a34a; }
+        .user-card.red strong   { color: #dc2626; }
+        .user-card.amber strong { color: #d97706; }
+
+        .user-card span {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .download-link {
+            padding: 9px 16px;
+            border: 1.5px solid #c7d2fe;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #4f46e5;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .download-link:hover {
+            background: #eef2ff;
+        }
+
+        .shown-line {
+            margin: 0 0 12px;
+            color: #64748b;
+        }
     </style>
 </head>
 <body>
 
+<?php require __DIR__ . "/includes/page_bg.php"; ?>
 <?php require __DIR__ . "/includes/navbar.php"; ?>
 
-<main class="admin-page">
+<div class="admin-shell">
+    <?php require __DIR__ . "/includes/admin_sidebar.php"; ?>
 
-    <h1>Admin: User Management</h1>
+    <main class="admin-content">
 
-    <p class="admin-links">
-        <a href="admin_stories.php">Manage Stories</a>
-        <a href="admin_comments.php">Manage Comments</a>
-        <a href="admin_reports.php">Manage Reports</a>
-        <a href="admin_statistics.php">Statistics</a>
-        <a href="dashboard.php">Dashboard</a>
+    <h1>User Management</h1>
+    <p class="admin-subtitle">
+        Everyone who has an account. Click a name to see all the details.
     </p>
+
+    <section class="user-cards">
+        <?php foreach ([
+            ["Total users",     (int) $userNumbers["total"],    ""],
+            ["Active",          (int) $userNumbers["active"],   "green"],
+            ["Blocked",         (int) $userNumbers["blocked"],  "red"],
+            ["Admins",          (int) $userNumbers["admins"],   ""],
+            ["Joined this week", (int) $userNumbers["new_week"], "amber"],
+        ] as [$label, $value, $color]): ?>
+            <div class="ui-card user-card <?= $color ?>">
+                <strong data-count="<?= $value ?>"><?= $value ?></strong>
+                <span><?= htmlspecialchars($label) ?></span>
+            </div>
+        <?php endforeach; ?>
+    </section>
+
 
     <?php if ($message !== ""): ?>
         <div class="flash"><?= htmlspecialchars($message) ?></div>
@@ -306,7 +527,18 @@ $users = $stmt->get_result();
             >
             <button type="submit">Search</button>
         </form>
+
+        <a
+            href="admin_users.php?export=csv&status=<?= urlencode($filter) ?>&q=<?= urlencode($search) ?>"
+            class="download-link"
+        >Download list (CSV)</a>
     </div>
+
+    <p class="shown-line">
+        Showing <strong><?= $users->num_rows ?></strong>
+        of <strong><?= (int) $userNumbers["total"] ?></strong> users
+        <?= ($filter !== "all" || $search !== "") ? "(filtered)" : "" ?>
+    </p>
 
     <?php if ($users->num_rows > 0): ?>
 
@@ -328,7 +560,31 @@ $users = $stmt->get_result();
 
                 <?php while ($user = $users->fetch_assoc()): ?>
                     <tr>
-                        <td><?= htmlspecialchars($user["name"]) ?></td>
+                        <td>
+                            <?php
+                                $pFile = $user["profile_picture"] ?? "";
+                                $pUrl = preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $pFile)
+                                    ? "uploads/avatars/" . $pFile
+                                    : null;
+                            ?>
+                            <a
+                                href="admin_user.php?id=<?= (int) $user["user_id"] ?>"
+                                style="display: flex; align-items: center; gap: 10px; color: inherit; font-weight: 600;"
+                            >
+                                <?php if ($pUrl): ?>
+                                    <img
+                                        src="<?= htmlspecialchars($pUrl) ?>"
+                                        alt=""
+                                        style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover;"
+                                    >
+                                <?php else: ?>
+                                    <span style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: #eef2ff; color: #4f46e5; font-weight: 800;">
+                                        <?= htmlspecialchars(mb_strtoupper(mb_substr($user["name"], 0, 1))) ?>
+                                    </span>
+                                <?php endif; ?>
+                                <?= htmlspecialchars($user["name"]) ?>
+                            </a>
+                        </td>
                         <td><?= htmlspecialchars($user["email"]) ?></td>
                         <td>
                             <span class="badge <?= $user["role"] === "admin" ? "admin" : "" ?>">
@@ -349,9 +605,28 @@ $users = $stmt->get_result();
                             )) ?>
                         </td>
                         <td>
-                            <?php if ($user["role"] === "admin" || (int) $user["user_id"] === $adminId): ?>
-                                <span class="muted">Protected</span>
+                            <a
+                                href="admin_user.php?id=<?= (int) $user["user_id"] ?>"
+                                style="display: inline-block; margin-bottom: 8px; padding: 7px 14px; border: 1.5px solid #c7d2fe; border-radius: 6px; background: #ffffff; color: #4f46e5; font-weight: 600; text-decoration: none;"
+                            >Details</a><br>
+                            <?php if ((int) $user["user_id"] === $adminId): ?>
+                                <span class="muted">Protected (you)</span>
+                            <?php elseif ($user["role"] === "admin"): ?>
+                                <form
+                                    method="POST"
+                                    onsubmit="return confirm('Remove admin rights from this person?');"
+                                >
+                                    <?= csrf_field() ?>
+                                    <input
+                                        type="hidden"
+                                        name="user_id"
+                                        value="<?= (int) $user["user_id"] ?>"
+                                    >
+                                    <input type="hidden" name="action" value="remove_admin">
+                                    <button type="submit" style="background: #475569;">Remove admin</button>
+                                </form>
                             <?php else: ?>
+                                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
                                 <form
                                     method="POST"
                                     <?php if ($user["status"] === "active"): ?>
@@ -372,6 +647,37 @@ $users = $stmt->get_result();
                                         <button type="submit" class="unblock">Unblock</button>
                                     <?php endif; ?>
                                 </form>
+
+                                <form
+                                    method="POST"
+                                    onsubmit="return confirm('Delete this user permanently? All their stories, comments and votes will be deleted too. This cannot be undone.');"
+                                >
+                                    <?= csrf_field() ?>
+                                    <input
+                                        type="hidden"
+                                        name="user_id"
+                                        value="<?= (int) $user["user_id"] ?>"
+                                    >
+                                    <input type="hidden" name="action" value="delete">
+                                    <button type="submit" style="background: #7f1d1d;">Delete</button>
+                                </form>
+
+                                <?php if ($user["status"] === "active"): ?>
+                                    <form
+                                        method="POST"
+                                        onsubmit="return confirm('Make this user an admin? They will be able to manage everything.');"
+                                    >
+                                        <?= csrf_field() ?>
+                                        <input
+                                            type="hidden"
+                                            name="user_id"
+                                            value="<?= (int) $user["user_id"] ?>"
+                                        >
+                                        <input type="hidden" name="action" value="make_admin">
+                                        <button type="submit" style="background: #4f46e5;">Make admin</button>
+                                    </form>
+                                <?php endif; ?>
+                                </div>
                             <?php endif; ?>
                         </td>
                     </tr>
@@ -388,12 +694,14 @@ $users = $stmt->get_result();
     <?php endif; ?>
 
 </main>
+</div>
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
     <p>&copy; 2026 Regret Exchange</p>
 </footer>
 
+<script src="js/ui.js"></script>
 </body>
 </html>
 <?php

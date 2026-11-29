@@ -33,7 +33,9 @@ if ($userId !== null && $_SERVER["REQUEST_METHOD"] === "POST") {
 
         $stmt = $conn->prepare("
             UPDATE users
-            SET password = ?
+            SET password = ?,
+                failed_logins = 0,
+                locked_until = NULL
             WHERE user_id = ? AND status = 'active'
         ");
         $stmt->bind_param("si", $hashedPassword, $userId);
@@ -184,7 +186,7 @@ if ($userId !== null && $_SERVER["REQUEST_METHOD"] === "POST") {
 </head>
 <body>
 
-<?php require __DIR__ . "/includes/navbar.php"; ?>
+<?php $authKind = "reset"; require __DIR__ . "/includes/auth_side.php"; ?>
 
 <main class="login-container">
 
@@ -252,10 +254,8 @@ if ($userId !== null && $_SERVER["REQUEST_METHOD"] === "POST") {
 
 </main>
 
-<footer class="footer">
-    <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
-</footer>
+</div>
+<script src="js/auth.js"></script>
 
 
 <script>

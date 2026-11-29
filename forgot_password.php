@@ -171,7 +171,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 </head>
 <body>
 
-<?php require __DIR__ . "/includes/navbar.php"; ?>
+<?php $authKind = "forgot"; require __DIR__ . "/includes/auth_side.php"; ?>
 
 <main class="login-container">
     <h1>Forgot Password?</h1>
@@ -201,14 +201,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     </form>
 
     <p class="login-footer">
-        <a href="login.php">&larr; Back to Login</a>
+        <a href="login.php" class="back-link">
+        <span class="back-arrow" aria-hidden="true"></span>
+        <span>Back to Login</span>
+    </a>
     </p>
 </main>
 
-<footer class="footer">
-    <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
-</footer>
+</div>
+<script src="js/auth.js"></script>
 
 </body>
 </html>

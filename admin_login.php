@@ -8,9 +8,15 @@ if (isset($_SESSION["user_id"])) {
 }
 
 require_once __DIR__ . "/includes/database.php";
+require_once __DIR__ . "/includes/login_guard.php";
 
 $email = "";
 $error = "";
+
+// Shown when the admin was logged out for being away too long
+if (($_GET["timeout"] ?? "") === "1") {
+    $error = "You were logged out because you were away for a while. Please sign in again.";
+}
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
@@ -20,7 +26,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($email === "" || $password === "") {
         $error = "Please enter your email and password.";
     } else {
-        $sql = "SELECT user_id, name, email, password, role, status
+        $sql = "SELECT user_id, name, email, password, role, status,
+                       failed_logins,
+                       COALESCE(GREATEST(0, TIMESTAMPDIFF(
+                           SECOND, NOW(), locked_until)), 0) AS lock_seconds
                 FROM users
                 WHERE email = ?
                 LIMIT 1";
@@ -32,13 +41,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $user = $stmt->get_result()->fetch_assoc();
         $stmt->close();
 
-        // Only active accounts with the admin role can log in here
-        if (
+        if ($user && (int) $user["lock_seconds"] > 0) {
+            // Too many wrong passwords: this account must wait a few minutes
+            $error = login_lock_message((int) $user["lock_seconds"]);
+        } elseif (
+            // Only active accounts with the admin role can log in here
             $user &&
             $user["role"] === "admin" &&
             $user["status"] === "active" &&
             password_verify($password, $user["password"])
         ) {
+            login_clear_failures($conn, (int) $user["user_id"]);
             session_regenerate_id(true);
 
             $_SESSION["user_id"] = $user["user_id"];
@@ -51,7 +64,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             header("Location: dashboard.php");
             exit;
         } else {
-            $error = "Invalid admin email or password.";
+            if ($user && $user["role"] === "admin" && $user["status"] === "active") {
+                $locked = login_register_failure(
+                    $conn,
+                    (int) $user["user_id"],
+                    (int) $user["failed_logins"]
+                );
+
+                if ($locked) {
+                    $error = login_lock_message(LOGIN_LOCK_MINUTES * 60);
+                }
+            }
+
+            if ($error === "") {
+                $error = "Invalid admin email or password.";
+            }
         }
     }
 }
@@ -188,7 +215,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 </head>
 <body>
 
-<?php require __DIR__ . "/includes/navbar.php"; ?>
+<?php $authKind = "admin"; require __DIR__ . "/includes/auth_side.php"; ?>
 
 <main class="login-container">
     <h1>Admin Login</h1>
@@ -240,10 +267,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     </p>
 </main>
 
-<footer class="footer">
-    <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
-</footer>
+</div>
+<script src="js/auth.js"></script>
 
 
 <script>

@@ -181,6 +181,25 @@ $avatarUrl = preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $pictureFile)
     ? "uploads/avatars/" . $pictureFile
     : null;
 $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
+
+// Numbers shown in the side card
+$stmt = $conn->prepare("SELECT COUNT(*) FROM regrets WHERE user_id = ?");
+$stmt->bind_param("i", $userId);
+$stmt->execute();
+$storyCount = (int) $stmt->get_result()->fetch_row()[0];
+$stmt->close();
+
+$stmt = $conn->prepare("
+    SELECT COUNT(*)
+    FROM supports s
+    JOIN regrets r ON s.regret_id = r.regret_id
+    WHERE r.user_id = ?
+");
+$stmt->bind_param("i", $userId);
+$stmt->execute();
+$helpfulCount = (int) $stmt->get_result()->fetch_row()[0];
+$stmt->close();
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -189,249 +208,186 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Profile | Regret Exchange</title>
     <link rel="stylesheet" href="css/style.css">
-
-    <style>
-        .profile-container {
-            max-width: 650px;
-            margin: 40px auto;
-            padding: 30px;
-            background: #fff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
-        }
-
-        .profile-container h1 {
-            margin-bottom: 10px;
-        }
-
-        .profile-intro {
-            color: #64748b;
-            margin-bottom: 25px;
-        }
-
-        .profile-info {
-            background: #f8fafc;
-            padding: 18px;
-            border-radius: 8px;
-            margin-bottom: 25px;
-        }
-
-        .profile-info p {
-            margin: 10px 0;
-            overflow-wrap: anywhere;
-        }
-
-        .picture-row {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-            margin-bottom: 8px;
-        }
-
-        .avatar {
-            width: 96px;
-            height: 96px;
-            border-radius: 50%;
-            flex-shrink: 0;
-            object-fit: cover;
-            border: 3px solid #fff;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-        }
-
-        .avatar-placeholder {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #6366f1;
-            color: #fff;
-            font-size: 38px;
-            font-weight: 700;
-        }
-
-        .picture-row input[type="file"] {
-            margin: 0;
-        }
-
-        .profile-container label {
-            display: block;
-            font-weight: 600;
-            margin: 18px 0 8px;
-        }
-
-        .profile-container input[type="text"],
-        .profile-container input[type="file"],
-        .profile-container textarea {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #cbd5e1;
-            border-radius: 7px;
-            box-sizing: border-box;
-            font: inherit;
-        }
-
-        .profile-container textarea {
-            min-height: 110px;
-            resize: vertical;
-        }
-
-        .remove-picture {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-top: 10px;
-            font-weight: 400 !important;
-        }
-
-        .field-hint {
-            display: block;
-            margin-top: 6px;
-            color: #64748b;
-            font-size: 13px;
-        }
-
-        .profile-container button {
-            margin-top: 20px;
-            border: none;
-            cursor: pointer;
-        }
-
-        .profile-message {
-            padding: 12px;
-            margin: 15px 0;
-            border-radius: 6px;
-        }
-
-        .profile-error {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        .profile-success {
-            background: #dcfce7;
-            color: #166534;
-        }
-    </style>
 </head>
 <body>
 
+<?php require __DIR__ . "/includes/page_bg.php"; ?>
 <?php require __DIR__ . "/includes/navbar.php"; ?>
 
-<main class="profile-container">
+<main class="ui-page">
 
-    <h1>Edit Profile</h1>
-    <p class="profile-intro">
-        Update your name, bio and profile picture.
-    </p>
+    <a href="dashboard.php" class="back-link">
+        <span class="back-arrow" aria-hidden="true"></span>
+        <span>Back to Dashboard</span>
+    </a>
+
+    <section class="page-hero">
+        <span class="hero-eyebrow">Your account</span>
+        <h1>Edit Profile</h1>
+        <p>Change your photo, name and bio. Other readers see these on your stories.</p>
+    </section>
 
     <?php if ($error !== ""): ?>
-        <div class="profile-message profile-error">
-            <?= htmlspecialchars($error) ?>
+        <div class="alert alert-error">
+            <div class="alert-text"><?= htmlspecialchars($error) ?></div>
         </div>
     <?php endif; ?>
 
     <?php if ($success !== ""): ?>
-        <div class="profile-message profile-success">
-            <?= htmlspecialchars($success) ?>
+        <div class="alert alert-success">
+            <div class="alert-text">
+                <?= htmlspecialchars($success) ?>
+                <a href="profile.php">View my profile</a>
+            </div>
         </div>
     <?php endif; ?>
 
-    <section class="profile-info">
-        <p>
-            <strong>Email:</strong>
-            <?= htmlspecialchars($user["email"]) ?>
-        </p>
+    <div class="create-layout">
 
-        <p>
-            <strong>Account Type:</strong>
-            <?= htmlspecialchars(ucfirst($user["role"])) ?>
-        </p>
+        <section class="ui-card form-card ui-in" style="--d: 0.1s;">
+            <form
+                method="POST"
+                action="edit_profile.php"
+                enctype="multipart/form-data"
+                class="create-form"
+                data-validate
+            >
+                <?= csrf_field() ?>
 
-        <p>
-            <strong>Member Since:</strong>
-            <?= htmlspecialchars(date(
-                "d M Y",
-                strtotime($user["created_at"])
-            )) ?>
-        </p>
-    </section>
+                <div class="form-section">
+                    <h2 class="section-title">
+                        <span class="section-number">1</span> Profile picture
+                    </h2>
+                    <p class="section-hint">A clear photo of your face helps readers trust your story. It is optional.</p>
 
-    <form method="POST" action="edit_profile.php" enctype="multipart/form-data" data-validate>
-        <?= csrf_field() ?>
+                    <div class="photo-row">
+                        <div class="avatar-big">
+                            <img
+                                class="avatar-img"
+                                alt="Your profile picture"
+                                <?php if ($avatarUrl): ?>
+                                    src="<?= htmlspecialchars($avatarUrl) ?>"
+                                    data-original="<?= htmlspecialchars($avatarUrl) ?>"
+                                <?php else: ?>
+                                    hidden
+                                <?php endif; ?>
+                            >
+                            <span class="avatar-initial" <?= $avatarUrl ? "hidden" : "" ?>>
+                                <?= htmlspecialchars($initial) ?>
+                            </span>
+                        </div>
 
-        <label for="profile_picture">Profile Picture</label>
+                        <div class="photo-controls">
+                            <input
+                                type="file"
+                                id="profile_picture"
+                                name="profile_picture"
+                                accept="image/jpeg,image/png,image/webp"
+                                data-avatar-preview
+                            >
+                            <small class="photo-note">
+                                JPG, PNG or WEBP, up to 2 MB. Leave empty to keep your current picture.
+                            </small>
 
-        <div class="picture-row">
-            <?php if ($avatarUrl): ?>
-                <img
-                    class="avatar"
-                    src="<?= htmlspecialchars($avatarUrl) ?>"
-                    alt="Your profile picture"
-                >
-            <?php else: ?>
-                <div class="avatar avatar-placeholder">
-                    <?= htmlspecialchars($initial) ?>
+                            <?php if ($avatarUrl): ?>
+                                <label class="switch">
+                                    <input type="checkbox" name="remove_picture" value="1" data-remove-photo>
+                                    <span class="track"></span>
+                                    Remove my current picture
+                                </label>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                 </div>
-            <?php endif; ?>
 
-            <div style="flex: 1;">
-                <input
-                    type="file"
-                    id="profile_picture" data-preview data-max-mb="2"
-                    name="profile_picture"
-                    accept="image/jpeg,image/png,image/webp"
-                >
-                <small class="field-hint">
-                    JPG, PNG or WEBP, up to 2 MB. Leave empty to keep your current picture.
-                </small>
+                <div class="form-section">
+                    <h2 class="section-title">
+                        <span class="section-number">2</span> About you
+                    </h2>
+                    <p class="section-hint">Your name and a short bio.</p>
+
+                    <label for="name">Full Name</label>
+                    <input
+                        type="text"
+                        id="name" data-counter
+                        name="name"
+                        maxlength="100"
+                        value="<?= htmlspecialchars($user["name"]) ?>"
+                        required
+                    >
+
+                    <label for="bio">About Me (Bio)</label>
+                    <textarea
+                        id="bio" data-counter
+                        name="bio"
+                        maxlength="1000"
+                        placeholder="Write a little about yourself..."
+                    ><?= htmlspecialchars($user["bio"] ?? "") ?></textarea>
+                </div>
+
+                <div class="submit-row">
+                    <button type="submit" class="ui-btn primary">Save Changes</button>
+                    <a href="dashboard.php" class="ui-btn outline">Cancel</a>
+                </div>
+            </form>
+        </section>
+
+        <aside class="ui-in" style="--d: 0.25s;">
+            <div class="ui-card side-card">
+                <h2>Your account</h2>
+
+                <ul class="info-list">
+                    <li>
+                        <span>Email</span>
+                        <strong><?= htmlspecialchars($user["email"]) ?></strong>
+                    </li>
+                    <li>
+                        <span>Account type</span>
+                        <strong>
+                            <span class="ui-tag"><?= htmlspecialchars(ucfirst($user["role"])) ?></span>
+                        </strong>
+                    </li>
+                    <li>
+                        <span>Member since</span>
+                        <strong>
+                            <?= htmlspecialchars(date("d M Y", strtotime($user["created_at"]))) ?>
+                        </strong>
+                    </li>
+                </ul>
+
+                <div class="mini-stats">
+                    <div>
+                        <strong><?= $storyCount ?></strong>
+                        <span>Stories</span>
+                    </div>
+                    <div>
+                        <strong><?= $helpfulCount ?></strong>
+                        <span>Helpful votes</span>
+                    </div>
+                </div>
             </div>
-        </div>
 
-        <?php if ($avatarUrl): ?>
-            <label class="remove-picture">
-                <input type="checkbox" name="remove_picture" value="1" style="width: auto;">
-                Remove my current picture
-            </label>
-        <?php endif; ?>
+            <div class="ui-card side-card">
+                <h2>Quick links</h2>
+                <div style="display: grid; gap: 10px;">
+                    <a href="profile.php" class="ui-btn outline small">View My Profile</a>
+                    <a href="my_regrets.php" class="ui-btn outline small">My Regrets</a>
+                </div>
+            </div>
+        </aside>
 
-        <label for="name">Full Name</label>
-        <input
-            type="text"
-            id="name" data-counter
-            name="name"
-            maxlength="100"
-            value="<?= htmlspecialchars($user["name"]) ?>"
-            required
-        >
-
-        <label for="bio">About Me (Bio)</label>
-        <textarea
-            id="bio" data-counter
-            name="bio"
-            maxlength="1000"
-            placeholder="Write a little about yourself..."
-        ><?= htmlspecialchars($user["bio"] ?? "") ?></textarea>
-
-        <button type="submit" class="button primary">
-            Save Changes
-        </button>
-
-    </form>
-
-    <p style="margin-top: 25px;">
-        <a href="dashboard.php">&larr; Back to Dashboard</a>
-        &nbsp;|&nbsp;
-        <a href="profile.php">View My Profile</a>
-    </p>
+    </div>
 
 </main>
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
+    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
 </footer>
 
+<script src="js/ui.js"></script>
 <script src="js/validation.js"></script>
+<script src="js/avatar-preview.js"></script>
 </body>
 </html>
 <?php

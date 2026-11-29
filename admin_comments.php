@@ -4,14 +4,7 @@ session_start();
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 
-// Only admin can access this page
-if (
-    !isset($_SESSION["user_id"]) ||
-    ($_SESSION["user_role"] ?? "") !== "admin"
-) {
-    header("Location: admin_login.php");
-    exit;
-}
+require_once __DIR__ . "/includes/admin_guard.php";
 
 // Which comments to show: all, visible or hidden
 $filter = $_GET["status"] ?? "all";
@@ -56,6 +49,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             }
             $stmt->close();
         }
+    }
+
+    // Came from a story page? Go back there.
+    $returnStory = filter_input(INPUT_POST, "return_story", FILTER_VALIDATE_INT);
+
+    if ($returnStory && $returnStory > 0) {
+        $conn->close();
+        header("Location: regret.php?id=" . $returnStory . "#comments");
+        exit;
     }
 
     $conn->close();
@@ -214,19 +216,16 @@ $comments = $stmt->get_result();
 </head>
 <body>
 
+<?php require __DIR__ . "/includes/page_bg.php"; ?>
 <?php require __DIR__ . "/includes/navbar.php"; ?>
 
-<main class="admin-page">
+<div class="admin-shell">
+    <?php require __DIR__ . "/includes/admin_sidebar.php"; ?>
+
+    <main class="admin-content">
 
     <h1>Admin: Comment Management</h1>
 
-    <p class="admin-links">
-        <a href="admin_stories.php">Manage Stories</a>
-        <a href="admin_users.php">Manage Users</a>
-        <a href="admin_statistics.php">Statistics</a>
-        <a href="admin_reports.php">Manage Reports</a>
-        <a href="dashboard.php">Dashboard</a>
-    </p>
 
     <?php if ($message !== ""): ?>
         <div class="flash"><?= htmlspecialchars($message) ?></div>
@@ -305,6 +304,7 @@ $comments = $stmt->get_result();
     <?php endif; ?>
 
 </main>
+</div>
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>

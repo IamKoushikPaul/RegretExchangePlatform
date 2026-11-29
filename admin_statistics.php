@@ -2,15 +2,7 @@
 session_start();
 
 require_once __DIR__ . "/includes/database.php";
-
-// Only admin can access this page
-if (
-    !isset($_SESSION["user_id"]) ||
-    ($_SESSION["user_role"] ?? "") !== "admin"
-) {
-    header("Location: admin_login.php");
-    exit;
-}
+require_once __DIR__ . "/includes/admin_guard.php";
 
 // Small helper: run a query that returns one number
 function count_of(mysqli $conn, string $sql): int
@@ -19,6 +11,37 @@ function count_of(mysqli $conn, string $sql): int
     $row = $result ? $result->fetch_row() : null;
 
     return (int) ($row[0] ?? 0);
+}
+
+// "5 minutes ago", "2 days ago" ...
+function time_ago(int $seconds): string
+{
+    if ($seconds < 60) {
+        return "Just now";
+    }
+
+    foreach ([[31536000, "year"], [2592000, "month"], [86400, "day"],
+              [3600, "hour"], [60, "minute"]] as [$length, $name]) {
+        if ($seconds >= $length) {
+            $value = intdiv($seconds, $length);
+
+            return $value . " " . $name . ($value === 1 ? "" : "s") . " ago";
+        }
+    }
+
+    return "Just now";
+}
+
+// Round photo or the first letter of the name
+function mini_avatar(string $name, ?string $file): string
+{
+    if ($file && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $file)) {
+        return '<img class="mini-avatar" src="uploads/avatars/'
+            . htmlspecialchars($file) . '" alt="">';
+    }
+
+    return '<span class="mini-avatar">'
+        . htmlspecialchars(mb_strtoupper(mb_substr($name, 0, 1))) . '</span>';
 }
 
 // ---------- Main numbers ----------
@@ -43,6 +66,7 @@ $comments = [
 $supportsTotal  = count_of($conn, "SELECT COUNT(*) FROM supports");
 $reportsTotal   = count_of($conn, "SELECT COUNT(*) FROM reports");
 $reportsPending = count_of($conn, "SELECT COUNT(*) FROM reports WHERE status = 'pending'");
+$lockedAccounts = count_of($conn, "SELECT COUNT(*) FROM users WHERE locked_until IS NOT NULL AND locked_until > NOW()");
 
 // ---------- Published stories in each category ----------
 $categoryRows = [];
@@ -77,27 +101,18 @@ for ($i = 6; $i >= 0; $i--) {
     ];
 }
 
-$result = $conn->query("
-    SELECT DATE(created_at) AS d, COUNT(*) AS total
-    FROM regrets
-    WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
-    GROUP BY DATE(created_at)
-");
-while ($result && $row = $result->fetch_assoc()) {
-    if (isset($days[$row["d"]])) {
-        $days[$row["d"]]["stories"] = (int) $row["total"];
-    }
-}
+foreach (["stories" => "regrets", "users" => "users"] as $key => $table) {
+    $result = $conn->query("
+        SELECT DATE(created_at) AS d, COUNT(*) AS total
+        FROM $table
+        WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+        GROUP BY DATE(created_at)
+    ");
 
-$result = $conn->query("
-    SELECT DATE(created_at) AS d, COUNT(*) AS total
-    FROM users
-    WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
-    GROUP BY DATE(created_at)
-");
-while ($result && $row = $result->fetch_assoc()) {
-    if (isset($days[$row["d"]])) {
-        $days[$row["d"]]["users"] = (int) $row["total"];
+    while ($result && $row = $result->fetch_assoc()) {
+        if (isset($days[$row["d"]])) {
+            $days[$row["d"]][$key] = (int) $row["total"];
+        }
     }
 }
 
@@ -106,7 +121,45 @@ foreach ($days as $day) {
     $maxDay = max($maxDay, $day["stories"], $day["users"]);
 }
 
-// ---------- Most supported stories ----------
+// ---------- Newest things ----------
+$newUsers = $conn->query("
+    SELECT user_id, name, email, profile_picture,
+           TIMESTAMPDIFF(SECOND, created_at, NOW()) AS seconds_ago
+    FROM users
+    ORDER BY created_at DESC
+    LIMIT 5
+");
+
+$newStories = $conn->query("
+    SELECT r.regret_id, r.title, r.status, u.name AS author,
+           TIMESTAMPDIFF(SECOND, r.created_at, NOW()) AS seconds_ago
+    FROM regrets r
+    JOIN users u ON r.user_id = u.user_id
+    ORDER BY r.created_at DESC
+    LIMIT 5
+");
+
+$newComments = $conn->query("
+    SELECT c.comment_text, u.name AS author, r.regret_id, r.title,
+           TIMESTAMPDIFF(SECOND, c.created_at, NOW()) AS seconds_ago
+    FROM comments c
+    JOIN users u ON c.user_id = u.user_id
+    JOIN regrets r ON c.regret_id = r.regret_id
+    ORDER BY c.created_at DESC
+    LIMIT 5
+");
+
+$pendingList = $conn->query("
+    SELECT rp.reason, u.name AS reporter, r.regret_id, r.title,
+           TIMESTAMPDIFF(SECOND, rp.created_at, NOW()) AS seconds_ago
+    FROM reports rp
+    JOIN users u ON rp.user_id = u.user_id
+    JOIN regrets r ON rp.regret_id = r.regret_id
+    WHERE rp.status = 'pending'
+    ORDER BY rp.created_at DESC
+    LIMIT 5
+");
+
 $topStories = $conn->query("
     SELECT r.regret_id, r.title, u.name AS author, COUNT(s.support_id) AS supports
     FROM regrets r
@@ -118,13 +171,35 @@ $topStories = $conn->query("
     LIMIT 5
 ");
 
-// Cards at the top
+// ---------- Cards ----------
 $cards = [
-    ["Total Users",        $users["total"],     "Active: {$users["active"]} · Blocked: {$users["blocked"]} · Admins: {$users["admins"]}"],
-    ["Total Stories",      $stories["total"],   "Published: {$stories["published"]} · Hidden: {$stories["hidden"]}"],
-    ["Total Comments",     $comments["total"],  "Hidden: {$comments["hidden"]}"],
-    ["Total Supports",     $supportsTotal,      "Times people felt helped"],
-    ["Total Reports",      $reportsTotal,       "Waiting for review: {$reportsPending}"],
+    ["Total Users",    $users["total"],    "Active {$users["active"]} · Blocked {$users["blocked"]} · Admins {$users["admins"]}", "admin_users.php",    "#6366f1"],
+    ["Total Stories",  $stories["total"],  "Published {$stories["published"]} · Hidden {$stories["hidden"]}",                      "admin_stories.php",  "#0ea5e9"],
+    ["Total Comments", $comments["total"], "Hidden {$comments["hidden"]}",                                                         "admin_comments.php", "#8b5cf6"],
+    ["Helpful Votes",  $supportsTotal,     "Times people felt helped",                                                             "admin_stories.php",  "#ec4899"],
+    ["Total Reports",  $reportsTotal,      "Waiting for review {$reportsPending}",                                                 "admin_reports.php",  "#f59e0b"],
+];
+
+// ---------- Things that need the admin's attention ----------
+$attention = [
+    ["Reports to review", $reportsPending,       "admin_reports.php?status=pending", "red"],
+    ["Hidden stories",    $stories["hidden"],    "admin_stories.php?status=hidden",  "amber"],
+    ["Hidden comments",   $comments["hidden"],   "admin_comments.php?status=hidden", "amber"],
+    ["Blocked users",     $users["blocked"],     "admin_users.php?status=blocked",   "grey"],
+    ["Locked logins",     $lockedAccounts,       "admin_users.php",                  "grey"],
+];
+
+$hour = (int) date("G");
+$greeting = $hour < 12 ? "Good morning" : ($hour < 18 ? "Good afternoon" : "Good evening");
+$adminName = $_SESSION["user_name"] ?? "Admin";
+
+$tiles = [
+    ["Users",         "See everyone, block or delete",   "admin_users.php"],
+    ["Stories",       "Publish, hide or delete",         "admin_stories.php"],
+    ["Comments",      "Hide or delete comments",         "admin_comments.php"],
+    ["Reports",       "Review reported stories",         "admin_reports.php"],
+    ["Categories",    "Add, rename or remove topics",    "admin_categories.php"],
+    ["Announcements", "Message every user at once",      "admin_announcements.php"],
 ];
 ?>
 <!DOCTYPE html>
@@ -132,33 +207,133 @@ $cards = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Statistics | Regret Exchange</title>
+    <title>Admin Overview | Regret Exchange</title>
     <link rel="stylesheet" href="css/style.css">
 
     <style>
-        .stats-page {
-            max-width: 1100px;
-            margin: 40px auto;
-            padding: 0 20px;
+        /* Banner */
+        .admin-hero {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
         }
 
-        .admin-links a {
-            margin-right: 14px;
+        .admin-hero .page-hero-actions {
+            margin-top: 0;
         }
 
+        /* "Needs attention" chips */
+        .attention {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 12px;
+            margin-bottom: 22px;
+        }
+
+        .attention a {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #ffffff;
+            color: #334155;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .attention a:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 22px rgba(15, 23, 42, 0.1);
+        }
+
+        .attention strong {
+            min-width: 30px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: #f1f5f9;
+            color: #475569;
+            text-align: center;
+        }
+
+        .attention a.red.has strong   { background: #ef4444; color: #fff; animation: badgePulse 2s ease-in-out infinite; }
+        .attention a.amber.has strong { background: #f59e0b; color: #fff; }
+
+        /* Number cards */
         .stats-cards {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 18px;
-            margin: 25px 0 30px;
+            gap: 16px;
+            margin-bottom: 22px;
         }
 
         .stats-card {
-            background: #fff;
+            position: relative;
+            display: block;
+            overflow: hidden;
+            padding: 20px 20px 18px;
             border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 22px;
+            border-radius: 16px;
+            background: #ffffff;
+            color: inherit;
+            text-decoration: none;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
             animation: statsFadeUp 0.6s ease backwards;
+        }
+
+        .stats-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: var(--accent);
+        }
+
+        .stats-card::after {
+            content: "";
+            position: absolute;
+            right: -28px;
+            bottom: -28px;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: var(--accent);
+            opacity: 0.1;
+            transition: transform 0.4s ease;
+        }
+
+        .stats-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 16px 34px rgba(15, 23, 42, 0.12);
+        }
+
+        .stats-card:hover::after {
+            transform: scale(1.6);
+        }
+
+        .stats-card p {
+            margin: 0;
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .stats-card h2 {
+            margin: 6px 0;
+            color: var(--accent);
+            font-size: 38px;
+            line-height: 1.1;
+        }
+
+        .stats-card small {
+            color: #94a3b8;
         }
 
         .stats-card:nth-child(2) { animation-delay: 0.08s; }
@@ -166,59 +341,60 @@ $cards = [
         .stats-card:nth-child(4) { animation-delay: 0.24s; }
         .stats-card:nth-child(5) { animation-delay: 0.32s; }
 
-        .stats-card p {
-            color: #64748b;
-            font-size: 14px;
-        }
-
-        .stats-card h2 {
-            margin: 8px 0;
-            font-size: 36px;
-            color: #4f46e5;
-        }
-
-        .stats-card small {
-            color: #94a3b8;
-        }
-
-        .stats-panels {
+        /* Panels */
+        .panel-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 20px;
-            margin-bottom: 20px;
+            gap: 18px;
+            margin-bottom: 18px;
         }
 
         .panel {
-            background: #fff;
+            padding: 22px;
             border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 24px;
-            animation: statsFadeUp 0.6s ease 0.4s backwards;
-        }
-
-        .panel h3 {
-            margin-bottom: 18px;
+            border-radius: 16px;
+            background: #ffffff;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+            animation: statsFadeUp 0.6s ease 0.35s backwards;
         }
 
         .panel-wide {
             grid-column: 1 / -1;
         }
 
-        /* Horizontal bars: stories in each category */
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .panel-head h3 {
+            margin: 0;
+            font-size: 17px;
+        }
+
+        .panel-head a {
+            color: #4f46e5;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        /* Bars */
         .bar-row {
             display: grid;
             grid-template-columns: 110px 1fr 36px;
             align-items: center;
             gap: 12px;
-            margin-bottom: 12px;
+            margin-bottom: 11px;
             font-size: 14px;
         }
 
         .bar-track {
             height: 12px;
+            overflow: hidden;
             border-radius: 20px;
             background: #eef2ff;
-            overflow: hidden;
         }
 
         .bar-fill {
@@ -229,7 +405,6 @@ $cards = [
             animation: barGrow 1s ease 0.6s backwards;
         }
 
-        /* Vertical bars: last 7 days */
         .week-chart {
             display: flex;
             align-items: flex-end;
@@ -238,23 +413,23 @@ $cards = [
         }
 
         .week-day {
-            flex: 1;
             display: flex;
+            flex: 1;
             flex-direction: column;
             align-items: center;
             justify-content: flex-end;
             height: 100%;
-            font-size: 12px;
             color: #64748b;
+            font-size: 12px;
         }
 
         .week-bars {
             display: flex;
             align-items: flex-end;
-            gap: 4px;
-            height: 150px;
-            width: 100%;
             justify-content: center;
+            gap: 4px;
+            width: 100%;
+            height: 150px;
         }
 
         .week-bar {
@@ -273,8 +448,8 @@ $cards = [
             display: flex;
             gap: 18px;
             margin-top: 12px;
-            font-size: 13px;
             color: #64748b;
+            font-size: 13px;
         }
 
         .legend span::before {
@@ -291,37 +466,114 @@ $cards = [
             background: #38bdf8;
         }
 
-        .top-list {
-            list-style: none;
+        /* Lists */
+        .feed {
             margin: 0;
             padding: 0;
+            list-style: none;
         }
 
-        .top-list li {
+        .feed li {
             display: flex;
-            justify-content: space-between;
-            gap: 14px;
-            padding: 12px 0;
-            border-bottom: 1px solid #eef2f7;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 0;
+            border-top: 1px solid #eef2f7;
         }
 
-        .top-list li:last-child {
-            border-bottom: none;
+        .feed li:first-child {
+            border-top: none;
         }
 
-        .top-list small {
+        .feed .grow {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .feed .grow a,
+        .feed .grow span.line {
             display: block;
-            color: #94a3b8;
+            overflow: hidden;
+            color: #1e293b;
+            font-weight: 600;
+            text-overflow: ellipsis;
+            text-decoration: none;
+            white-space: nowrap;
         }
 
-        .top-list .count {
-            flex-shrink: 0;
+        .feed .grow a:hover {
             color: #4f46e5;
-            font-weight: 700;
+        }
+
+        .feed small {
+            display: block;
+            overflow: hidden;
+            color: #94a3b8;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .feed .when {
+            flex-shrink: 0;
+            color: #94a3b8;
+            font-size: 12px;
+        }
+
+        .mini-avatar {
+            display: flex;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: linear-gradient(135deg, #6366f1, #38bdf8);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 800;
         }
 
         .empty-note {
+            margin: 0;
             color: #94a3b8;
+        }
+
+        /* Shortcuts */
+        .tile-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 14px;
+        }
+
+        .link-tile {
+            display: block;
+            padding: 18px;
+            border-left: 5px solid #6366f1;
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .link-tile strong {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: #1e293b;
+        }
+
+        .link-tile .link-arrow {
+            color: #6366f1;
+            transition: transform 0.25s ease;
+        }
+
+        .link-tile:hover .link-arrow {
+            transform: translateX(6px);
+        }
+
+        .link-tile small {
+            display: block;
+            margin-top: 5px;
+            color: #64748b;
         }
 
         @keyframes statsFadeUp {
@@ -340,7 +592,7 @@ $cards = [
         }
 
         @media (max-width: 800px) {
-            .stats-panels {
+            .panel-grid {
                 grid-template-columns: 1fr;
             }
 
@@ -353,7 +605,8 @@ $cards = [
             .stats-card,
             .panel,
             .bar-fill,
-            .week-bar {
+            .week-bar,
+            .attention strong {
                 animation: none;
             }
         }
@@ -361,147 +614,272 @@ $cards = [
 </head>
 <body>
 
+<?php require __DIR__ . "/includes/page_bg.php"; ?>
 <?php require __DIR__ . "/includes/navbar.php"; ?>
 
-<main class="stats-page">
+<div class="admin-shell">
+    <?php require __DIR__ . "/includes/admin_sidebar.php"; ?>
 
-    <h1>Admin: Statistics</h1>
+    <main class="admin-content">
 
-    <p class="admin-links">
-        <a href="admin_stories.php">Manage Stories</a>
-        <a href="admin_comments.php">Manage Comments</a>
-        <a href="admin_users.php">Manage Users</a>
-        <a href="admin_reports.php">Manage Reports</a>
-        <a href="dashboard.php">Dashboard</a>
-    </p>
-
-    <section class="stats-cards">
-        <?php foreach ($cards as [$label, $value, $note]): ?>
-            <div class="stats-card">
-                <p><?= htmlspecialchars($label) ?></p>
-                <h2 data-count="<?= (int) $value ?>"><?= (int) $value ?></h2>
-                <small><?= htmlspecialchars($note) ?></small>
+        <!-- ===== Banner ===== -->
+        <section class="page-hero admin-hero">
+            <div>
+                <span class="hero-eyebrow">Admin Panel</span>
+                <h1><?= $greeting ?>, <?= htmlspecialchars($adminName) ?></h1>
+                <p>
+                    Here is what is happening on Regret Exchange today.
+                    <?php if ($reportsPending > 0): ?>
+                        <strong><?= $reportsPending ?></strong>
+                        <?= $reportsPending === 1 ? "report needs" : "reports need" ?> your review.
+                    <?php else: ?>
+                        Nothing is waiting for your review.
+                    <?php endif; ?>
+                </p>
             </div>
-        <?php endforeach; ?>
-    </section>
 
-    <section class="stats-panels">
+            <div class="page-hero-actions">
+                <a href="admin_reports.php" class="ui-btn light">Review reports</a>
+                <a href="admin_announcements.php" class="ui-btn ghost">Send announcement</a>
+            </div>
+        </section>
 
-        <div class="panel">
-            <h3>Published Stories by Category</h3>
+        <!-- ===== Needs attention ===== -->
+        <nav class="attention" aria-label="Needs attention">
+            <?php foreach ($attention as [$label, $value, $link, $color]): ?>
+                <a href="<?= $link ?>" class="<?= $color ?> <?= $value > 0 ? "has" : "" ?>">
+                    <span><?= htmlspecialchars($label) ?></span>
+                    <strong><?= (int) $value ?></strong>
+                </a>
+            <?php endforeach; ?>
+        </nav>
 
-            <?php if ($categoryRows): ?>
-                <?php foreach ($categoryRows as $row): ?>
-                    <div class="bar-row">
-                        <span><?= htmlspecialchars($row["category_name"]) ?></span>
-                        <div class="bar-track">
-                            <div
-                                class="bar-fill"
-                                style="width: <?= round(((int) $row["total"] / $maxCategory) * 100) ?>%;"
-                            ></div>
-                        </div>
-                        <strong><?= (int) $row["total"] ?></strong>
-                    </div>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <p class="empty-note">No categories yet.</p>
-            <?php endif; ?>
-        </div>
+        <!-- ===== Numbers ===== -->
+        <section class="stats-cards">
+            <?php foreach ($cards as [$label, $value, $note, $link, $color]): ?>
+                <a href="<?= $link ?>" class="stats-card" style="--accent: <?= $color ?>;">
+                    <p><?= htmlspecialchars($label) ?></p>
+                    <h2 data-count="<?= (int) $value ?>"><?= (int) $value ?></h2>
+                    <small><?= htmlspecialchars($note) ?></small>
+                </a>
+            <?php endforeach; ?>
+        </section>
 
-        <div class="panel">
-            <h3>Most Supported Stories</h3>
+        <!-- ===== Charts and lists ===== -->
+        <section class="panel-grid">
 
-            <?php if ($topStories && $topStories->num_rows > 0): ?>
-                <ul class="top-list">
-                    <?php while ($story = $topStories->fetch_assoc()): ?>
-                        <li>
-                            <div>
-                                <a href="regret.php?id=<?= (int) $story["regret_id"] ?>">
-                                    <?= htmlspecialchars($story["title"]) ?>
-                                </a>
-                                <small>by <?= htmlspecialchars($story["author"]) ?></small>
+            <div class="panel">
+                <div class="panel-head">
+                    <h3>Stories by Category</h3>
+                    <a href="admin_categories.php">Manage</a>
+                </div>
+
+                <?php if ($categoryRows): ?>
+                    <?php foreach ($categoryRows as $row): ?>
+                        <div class="bar-row">
+                            <span><?= htmlspecialchars($row["category_name"]) ?></span>
+                            <div class="bar-track">
+                                <div
+                                    class="bar-fill"
+                                    style="width: <?= round(((int) $row["total"] / $maxCategory) * 100) ?>%;"
+                                ></div>
                             </div>
-                            <span class="count"><?= (int) $story["supports"] ?> supports</span>
-                        </li>
-                    <?php endwhile; ?>
-                </ul>
-            <?php else: ?>
-                <p class="empty-note">No supported stories yet.</p>
-            <?php endif; ?>
-        </div>
-
-        <div class="panel panel-wide">
-            <h3>Last 7 Days</h3>
-
-            <div class="week-chart">
-                <?php foreach ($days as $day): ?>
-                    <div class="week-day">
-                        <div class="week-bars">
-                            <div
-                                class="week-bar stories"
-                                title="<?= (int) $day["stories"] ?> new stories"
-                                style="height: <?= round(($day["stories"] / $maxDay) * 100) ?>%;"
-                            ></div>
-                            <div
-                                class="week-bar users"
-                                title="<?= (int) $day["users"] ?> new users"
-                                style="height: <?= round(($day["users"] / $maxDay) * 100) ?>%;"
-                            ></div>
+                            <strong><?= (int) $row["total"] ?></strong>
                         </div>
-                        <span><?= htmlspecialchars($day["label"]) ?></span>
-                    </div>
-                <?php endforeach; ?>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <p class="empty-note">No categories yet.</p>
+                <?php endif; ?>
             </div>
 
-            <div class="legend">
-                <span>New stories</span>
-                <span class="users">New users</span>
+            <div class="panel">
+                <div class="panel-head">
+                    <h3>Last 7 Days</h3>
+                </div>
+
+                <div class="week-chart">
+                    <?php foreach ($days as $day): ?>
+                        <div class="week-day">
+                            <div class="week-bars">
+                                <div
+                                    class="week-bar stories"
+                                    title="<?= (int) $day["stories"] ?> new stories"
+                                    style="height: <?= round(($day["stories"] / $maxDay) * 100) ?>%;"
+                                ></div>
+                                <div
+                                    class="week-bar users"
+                                    title="<?= (int) $day["users"] ?> new users"
+                                    style="height: <?= round(($day["users"] / $maxDay) * 100) ?>%;"
+                                ></div>
+                            </div>
+                            <span><?= htmlspecialchars($day["label"]) ?></span>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+
+                <div class="legend">
+                    <span>New stories</span>
+                    <span class="users">New users</span>
+                </div>
             </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h3>Newest Users</h3>
+                    <a href="admin_users.php">View all</a>
+                </div>
+
+                <?php if ($newUsers && $newUsers->num_rows > 0): ?>
+                    <ul class="feed">
+                        <?php while ($person = $newUsers->fetch_assoc()): ?>
+                            <li>
+                                <?= mini_avatar($person["name"], $person["profile_picture"]) ?>
+                                <div class="grow">
+                                    <a href="admin_user.php?id=<?= (int) $person["user_id"] ?>">
+                                        <?= htmlspecialchars($person["name"]) ?>
+                                    </a>
+                                    <small><?= htmlspecialchars($person["email"]) ?></small>
+                                </div>
+                                <span class="when"><?= time_ago((int) $person["seconds_ago"]) ?></span>
+                            </li>
+                        <?php endwhile; ?>
+                    </ul>
+                <?php else: ?>
+                    <p class="empty-note">No users yet.</p>
+                <?php endif; ?>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h3>Latest Stories</h3>
+                    <a href="admin_stories.php">View all</a>
+                </div>
+
+                <?php if ($newStories && $newStories->num_rows > 0): ?>
+                    <ul class="feed">
+                        <?php while ($story = $newStories->fetch_assoc()): ?>
+                            <li>
+                                <div class="grow">
+                                    <a href="regret.php?id=<?= (int) $story["regret_id"] ?>">
+                                        <?= htmlspecialchars($story["title"]) ?>
+                                    </a>
+                                    <small>by <?= htmlspecialchars($story["author"]) ?></small>
+                                </div>
+                                <span class="ui-tag <?= $story["status"] === "published" ? "green" : "red" ?>">
+                                    <?= htmlspecialchars(ucfirst($story["status"])) ?>
+                                </span>
+                                <span class="when"><?= time_ago((int) $story["seconds_ago"]) ?></span>
+                            </li>
+                        <?php endwhile; ?>
+                    </ul>
+                <?php else: ?>
+                    <p class="empty-note">No stories yet.</p>
+                <?php endif; ?>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h3>Reports to Review</h3>
+                    <a href="admin_reports.php">View all</a>
+                </div>
+
+                <?php if ($pendingList && $pendingList->num_rows > 0): ?>
+                    <ul class="feed">
+                        <?php while ($report = $pendingList->fetch_assoc()): ?>
+                            <li>
+                                <div class="grow">
+                                    <a href="regret.php?id=<?= (int) $report["regret_id"] ?>">
+                                        <?= htmlspecialchars($report["title"]) ?>
+                                    </a>
+                                    <small>
+                                        <?= htmlspecialchars($report["reporter"]) ?>:
+                                        <?= htmlspecialchars($report["reason"]) ?>
+                                    </small>
+                                </div>
+                                <span class="when"><?= time_ago((int) $report["seconds_ago"]) ?></span>
+                            </li>
+                        <?php endwhile; ?>
+                    </ul>
+                <?php else: ?>
+                    <p class="empty-note">No reports are waiting. Nice!</p>
+                <?php endif; ?>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h3>Latest Comments</h3>
+                    <a href="admin_comments.php">View all</a>
+                </div>
+
+                <?php if ($newComments && $newComments->num_rows > 0): ?>
+                    <ul class="feed">
+                        <?php while ($comment = $newComments->fetch_assoc()): ?>
+                            <li>
+                                <div class="grow">
+                                    <span class="line">
+                                        <?= htmlspecialchars(mb_strimwidth($comment["comment_text"], 0, 70, "...")) ?>
+                                    </span>
+                                    <small>
+                                        <?= htmlspecialchars($comment["author"]) ?> on
+                                        <?= htmlspecialchars($comment["title"]) ?>
+                                    </small>
+                                </div>
+                                <span class="when"><?= time_ago((int) $comment["seconds_ago"]) ?></span>
+                            </li>
+                        <?php endwhile; ?>
+                    </ul>
+                <?php else: ?>
+                    <p class="empty-note">No comments yet.</p>
+                <?php endif; ?>
+            </div>
+
+            <div class="panel panel-wide">
+                <div class="panel-head">
+                    <h3>Most Helpful Stories</h3>
+                </div>
+
+                <?php if ($topStories && $topStories->num_rows > 0): ?>
+                    <ul class="feed">
+                        <?php while ($story = $topStories->fetch_assoc()): ?>
+                            <li>
+                                <div class="grow">
+                                    <a href="regret.php?id=<?= (int) $story["regret_id"] ?>">
+                                        <?= htmlspecialchars($story["title"]) ?>
+                                    </a>
+                                    <small>by <?= htmlspecialchars($story["author"]) ?></small>
+                                </div>
+                                <span class="ui-tag"><?= (int) $story["supports"] ?> helpful</span>
+                            </li>
+                        <?php endwhile; ?>
+                    </ul>
+                <?php else: ?>
+                    <p class="empty-note">No helpful votes yet.</p>
+                <?php endif; ?>
+            </div>
+
+        </section>
+
+        <!-- ===== Shortcuts ===== -->
+        <div class="panel-head" style="margin-top: 6px;">
+            <h3>Quick Actions</h3>
         </div>
 
-    </section>
-</main>
+        <section class="tile-grid">
+            <?php foreach ($tiles as [$title, $text, $link]): ?>
+                <a href="<?= $link ?>" class="ui-card hover link-tile">
+                    <strong>
+                        <?= htmlspecialchars($title) ?>
+                        <span class="link-arrow">&rarr;</span>
+                    </strong>
+                    <small><?= htmlspecialchars($text) ?></small>
+                </a>
+            <?php endforeach; ?>
+        </section>
 
-<footer class="footer">
-    <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
-</footer>
+    </main>
+</div>
 
-<script>
-    // Count the card numbers up from 0
-    (function () {
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            return;
-        }
-
-        document.querySelectorAll("[data-count]").forEach(function (el) {
-            var target = parseInt(el.dataset.count, 10) || 0;
-
-            if (target <= 0) {
-                return;
-            }
-
-            var start = null;
-            el.textContent = "0";
-
-            function step(time) {
-                if (start === null) {
-                    start = time;
-                }
-
-                var progress = Math.min((time - start) / 1000, 1);
-                el.textContent = Math.round(target * (1 - Math.pow(1 - progress, 3)));
-
-                if (progress < 1) {
-                    requestAnimationFrame(step);
-                }
-            }
-
-            requestAnimationFrame(step);
-        });
-    })();
-</script>
-
+<script src="js/ui.js"></script>
 </body>
 </html>
 <?php

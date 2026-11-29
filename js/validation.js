@@ -11,7 +11,7 @@
     // Put a new element right after a field (and after earlier extras)
     function addAfter(field, element) {
         var reference = field._lastExtra
-            || field.closest(".password-wrap")
+            || field.closest(".password-wrap, .field-wrap")
             || field;
 
         reference.insertAdjacentElement("afterend", element);

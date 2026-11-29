@@ -2,270 +2,460 @@
 session_start();
 require_once __DIR__ . "/includes/database.php";
 
-// Get all categories for the filter
-$categories = $conn->query(
+// Categories for the filter chips
+$categoryList = [];
+$result = $conn->query(
     "SELECT category_id, category_name
      FROM categories
      ORDER BY category_name ASC"
 );
 
-// Read the selected category from the URL
-$categoryId = filter_input(
-    INPUT_GET,
-    "category",
-    FILTER_VALIDATE_INT
-);
+while ($result && $row = $result->fetch_assoc()) {
+    $categoryList[] = $row;
+}
+
+// Selected category from the URL
+$categoryId = filter_input(INPUT_GET, "category", FILTER_VALIDATE_INT);
 
 if ($categoryId === false || ($categoryId !== null && $categoryId < 1)) {
     $categoryId = null;
 }
 
+// Search words from the URL (max 100 characters)
+$search = mb_substr(trim($_GET["q"] ?? ""), 0, 100);
+
+// Build the query step by step
+$sql = "SELECT
+            r.regret_id,
+            r.title,
+            r.lesson,
+            r.created_at,
+            c.category_name,
+            u.name AS author_name,
+            (SELECT COUNT(*) FROM supports s
+              WHERE s.regret_id = r.regret_id) AS support_count,
+            (SELECT COUNT(*) FROM comments cm
+              WHERE cm.regret_id = r.regret_id
+                AND cm.status = 'visible') AS comment_count
+        FROM regrets r
+        JOIN categories c ON r.category_id = c.category_id
+        JOIN users u ON r.user_id = u.user_id
+        WHERE r.status = 'published'";
+
+$types = "";
+$params = [];
+
 if ($categoryId !== null) {
-    $sql = "SELECT
-                r.regret_id,
-                r.title,
-                r.lesson,
-                r.created_at,
-                c.category_name,
-                u.name AS author_name
-            FROM regrets r
-            JOIN categories c ON r.category_id = c.category_id
-            JOIN users u ON r.user_id = u.user_id
-            WHERE r.status = 'published'
-              AND r.category_id = ?
-            ORDER BY r.created_at DESC";
+    $sql .= " AND r.category_id = ?";
+    $types .= "i";
+    $params[] = $categoryId;
+}
 
-    $stmt = $conn->prepare($sql);
-    $stmt->bind_param("i", $categoryId);
-} else {
-    $sql = "SELECT
-                r.regret_id,
-                r.title,
-                r.lesson,
-                r.created_at,
-                c.category_name,
-                u.name AS author_name
-            FROM regrets r
-            JOIN categories c ON r.category_id = c.category_id
-            JOIN users u ON r.user_id = u.user_id
-            WHERE r.status = 'published'
-            ORDER BY r.created_at DESC";
+if ($search !== "") {
+    // Escape % and _ so they are searched as normal characters
+    $like = "%" . addcslashes($search, "%_\\") . "%";
 
-    $stmt = $conn->prepare($sql);
+    $sql .= " AND (r.title LIKE ?
+                OR r.lesson LIKE ?
+                OR r.what_happened LIKE ?
+                OR r.advice LIKE ?)";
+    $types .= "ssss";
+    array_push($params, $like, $like, $like, $like);
+}
+
+$sql .= " ORDER BY r.created_at DESC";
+
+$stmt = $conn->prepare($sql);
+
+if ($params) {
+    $stmt->bind_param($types, ...$params);
 }
 
 $stmt->execute();
 $regrets = $stmt->get_result();
+$resultCount = $regrets->num_rows;
+
+// Safe text with the searched words highlighted
+function highlight(string $text, string $term): string
+{
+    $safe = htmlspecialchars($text);
+
+    if ($term === "") {
+        return $safe;
+    }
+
+    $pattern = "/" . preg_quote(htmlspecialchars($term), "/") . "/iu";
+
+    return preg_replace($pattern, "<mark>$0</mark>", $safe) ?? $safe;
+}
+
+// Link for a category chip (keeps the search words)
+function chip_link(?int $id, string $search): string
+{
+    $query = [];
+
+    if ($id !== null) {
+        $query["category"] = $id;
+    }
+
+    if ($search !== "") {
+        $query["q"] = $search;
+    }
+
+    return "regrets.php" . ($query ? "?" . http_build_query($query) : "");
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Explore Stories | Regret Exchange</title>
+    <title>Explore Regrets | Regret Exchange</title>
     <link rel="stylesheet" href="css/style.css">
 
     <style>
-        .explore-container {
-            max-width: 1100px;
-            margin: 40px auto;
-            padding: 0 20px;
+        /* Search bar inside the banner */
+        .hero-search {
+            display: flex;
+            gap: 10px;
+            max-width: 640px;
+            margin-top: 22px;
+            padding: 8px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
         }
 
-        .explore-heading {
-            margin-bottom: 25px;
+        .hero-search input[type="search"] {
+            flex: 1;
+            min-width: 0;
+            padding: 12px 14px;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: #1e293b;
+            font: inherit;
+            outline: none;
         }
 
-        .explore-heading p {
-            color: #64748b;
-            margin-top: 10px;
+        .hero-search button {
+            border: none;
+            white-space: nowrap;
         }
 
-        .filter-form {
+        /* Category chips */
+        .chips {
             display: flex;
             flex-wrap: wrap;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 30px;
-            padding: 18px;
-            background: #f8fafc;
-            border-radius: 10px;
+            gap: 10px;
+            margin-bottom: 22px;
         }
 
-        .filter-form select {
-            min-width: 200px;
-            padding: 11px;
-            border: 1px solid #cbd5e1;
-            border-radius: 7px;
+        .chip {
+            padding: 8px 18px;
+            border: 1px solid #dbe2f0;
+            border-radius: 999px;
+            background: #ffffff;
+            color: #334155;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
         }
 
-        .filter-form button {
-            border: none;
-            cursor: pointer;
+        .chip:hover {
+            border-color: #6366f1;
+            color: #4f46e5;
+            transform: translateY(-2px);
         }
 
-        .explore-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 20px;
+        .chip.active {
+            border-color: transparent;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: #ffffff;
+            box-shadow: 0 6px 14px rgba(99, 102, 241, 0.3);
         }
 
-        .story-card {
-            padding: 22px;
-            background: #fff;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            overflow-wrap: anywhere;
-        }
-
-        .story-category {
-            display: inline-block;
-            padding: 5px 10px;
-            background: #eef2ff;
-            color: #4338ca;
-            border-radius: 20px;
-            font-size: 12px;
-        }
-
-        .story-card h2 {
-            margin: 15px 0 10px;
-            font-size: 21px;
-        }
-
-        .story-card p {
+        .results-line {
+            margin: 0 0 18px;
             color: #64748b;
-            line-height: 1.6;
-            margin-bottom: 15px;
         }
 
-        .story-meta {
+        .results-line a {
+            margin-left: 8px;
+            color: #4f46e5;
+            font-weight: 600;
+        }
+
+        /* Story cards */
+        .stories-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+            gap: 22px;
+        }
+
+        .story {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .story-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .story-date {
+            color: #94a3b8;
             font-size: 13px;
         }
 
-        .empty-stories {
-            padding: 35px;
+        .story h2 {
+            margin: 0 0 10px;
+            font-size: 20px;
+            line-height: 1.3;
+        }
+
+        .story h2 a {
+            color: #1e293b;
+            text-decoration: none;
+        }
+
+        .story h2 a:hover {
+            color: #4f46e5;
+        }
+
+        .story p {
+            flex: 1;
+            margin: 0 0 18px;
+            color: #64748b;
+            font-size: 15px;
+        }
+
+        .story mark {
+            padding: 0 3px;
+            border-radius: 4px;
+            background: #fef08a;
+            color: inherit;
+        }
+
+        .story-bottom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-top: 14px;
+            border-top: 1px solid #eef2f7;
+        }
+
+        .author {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            font-size: 14px;
+            color: #334155;
+        }
+
+        .author span:last-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .author-dot {
+            display: flex;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6366f1, #38bdf8);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .story-stats {
+            display: flex;
+            gap: 12px;
+            flex-shrink: 0;
+            color: #94a3b8;
+            font-size: 13px;
+        }
+
+        .story-read {
+            display: inline-block;
+            margin-top: 14px;
+            color: #4f46e5;
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .story-read span {
+            display: inline-block;
+            transition: transform 0.25s ease;
+        }
+
+        .story:hover .story-read span {
+            transform: translateX(5px);
+        }
+
+        .empty-box {
+            padding: 50px 20px;
             text-align: center;
-            background: #f8fafc;
-            border-radius: 10px;
         }
 
-        @media (max-width: 850px) {
-            .explore-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
+        .empty-box h2 {
+            margin-bottom: 8px;
         }
 
-        @media (max-width: 550px) {
-            .explore-grid {
-                grid-template-columns: 1fr;
+        .empty-box p {
+            margin-bottom: 20px;
+            color: #64748b;
+        }
+
+        @media (max-width: 600px) {
+            .hero-search {
+                flex-direction: column;
             }
         }
     </style>
 </head>
 <body>
 
+<?php require __DIR__ . "/includes/page_bg.php"; ?>
 <?php require __DIR__ . "/includes/navbar.php"; ?>
 
-<main class="explore-container">
+<main class="ui-page">
 
-    <section class="explore-heading">
+    <section class="page-hero">
+        <span class="hero-eyebrow">Real experiences</span>
         <h1>Explore Regrets</h1>
         <p>
             Discover real experiences, learn valuable lessons,
-            and help yourself make better decisions.
+            and make better decisions.
         </p>
+
+        <form method="GET" action="regrets.php" class="hero-search">
+            <?php if ($categoryId !== null): ?>
+                <input type="hidden" name="category" value="<?= $categoryId ?>">
+            <?php endif; ?>
+
+            <input
+                type="search"
+                name="q"
+                placeholder="Search by title, lesson or advice..."
+                maxlength="100"
+                value="<?= htmlspecialchars($search) ?>"
+                aria-label="Search stories"
+            >
+            <button type="submit" class="ui-btn primary">Search</button>
+        </form>
     </section>
 
-    <form method="GET" action="regrets.php" class="filter-form">
+    <nav class="chips ui-in" style="--d: 0.15s;" aria-label="Categories">
+        <a
+            href="<?= htmlspecialchars(chip_link(null, $search)) ?>"
+            class="chip <?= $categoryId === null ? "active" : "" ?>"
+        >All</a>
 
-        <label for="category">Filter by Category:</label>
+        <?php foreach ($categoryList as $category): ?>
+            <a
+                href="<?= htmlspecialchars(chip_link((int) $category["category_id"], $search)) ?>"
+                class="chip <?= $categoryId === (int) $category["category_id"] ? "active" : "" ?>"
+            ><?= htmlspecialchars($category["category_name"]) ?></a>
+        <?php endforeach; ?>
+    </nav>
 
-        <select name="category" id="category">
-            <option value="">All Categories</option>
+    <?php if ($search !== "" || $categoryId !== null): ?>
+        <p class="results-line">
+            <strong><?= $resultCount ?></strong>
+            <?= $resultCount === 1 ? "story" : "stories" ?> found<?php
+            if ($search !== ""): ?>
+                for &ldquo;<?= htmlspecialchars($search) ?>&rdquo;<?php
+            endif; ?>
+            <a href="regrets.php">Clear filters</a>
+        </p>
+    <?php endif; ?>
 
-            <?php if ($categories): ?>
-                <?php while ($category = $categories->fetch_assoc()): ?>
-                    <option
-                        value="<?= (int) $category["category_id"] ?>"
-                        <?= $categoryId === (int) $category["category_id"]
-                            ? "selected"
-                            : "" ?>
-                    >
-                        <?= htmlspecialchars($category["category_name"]) ?>
-                    </option>
-                <?php endwhile; ?>
-            <?php endif; ?>
-        </select>
+    <?php if ($resultCount > 0): ?>
 
-        <button type="submit" class="button primary">
-            Apply Filter
-        </button>
+        <section class="stories-grid">
 
-        <a href="regrets.php" class="button secondary">
-            Clear Filter
-        </a>
-
-    </form>
-
-    <?php if ($regrets->num_rows > 0): ?>
-
-        <section class="explore-grid">
-
+            <?php $i = 0; ?>
             <?php while ($regret = $regrets->fetch_assoc()): ?>
-
-                <article class="story-card">
-
-                    <span class="story-category">
-                        <?= htmlspecialchars($regret["category_name"]) ?>
-                    </span>
+                <?php
+                    $storyUrl = "regret.php?id=" . (int) $regret["regret_id"];
+                    $initial = mb_strtoupper(mb_substr($regret["author_name"], 0, 1));
+                ?>
+                <article
+                    class="ui-card hover story ui-in"
+                    style="--d: <?= min($i, 9) * 0.06 ?>s;"
+                >
+                    <div class="story-top">
+                        <span class="ui-tag">
+                            <?= htmlspecialchars($regret["category_name"]) ?>
+                        </span>
+                        <span class="story-date">
+                            <?= htmlspecialchars(date(
+                                "d M Y",
+                                strtotime($regret["created_at"])
+                            )) ?>
+                        </span>
+                    </div>
 
                     <h2>
-                        <?= htmlspecialchars($regret["title"]) ?>
+                        <a href="<?= $storyUrl ?>">
+                            <?= highlight($regret["title"], $search) ?>
+                        </a>
                     </h2>
 
                     <p>
-                        <?= htmlspecialchars(
-                            mb_strimwidth($regret["lesson"], 0, 140, "...")
+                        <?= highlight(
+                            mb_strimwidth($regret["lesson"], 0, 140, "..."),
+                            $search
                         ) ?>
                     </p>
 
-                    <p class="story-meta">
-                        Shared by:
-                        <?= htmlspecialchars($regret["author_name"]) ?>
-                    </p>
+                    <div class="story-bottom">
+                        <div class="author">
+                            <span class="author-dot"><?= htmlspecialchars($initial) ?></span>
+                            <span><?= htmlspecialchars($regret["author_name"]) ?></span>
+                        </div>
 
-                    <p class="story-meta">
-                        <?= htmlspecialchars(date(
-                            "d M Y",
-                            strtotime($regret["created_at"])
-                        )) ?>
-                    </p>
+                        <div class="story-stats">
+                            <span title="Helpful votes">
+                                &hearts; <?= (int) $regret["support_count"] ?>
+                            </span>
+                            <span title="Comments">
+                                <?= (int) $regret["comment_count"] ?>
+                                <?= (int) $regret["comment_count"] === 1 ? "comment" : "comments" ?>
+                            </span>
+                        </div>
+                    </div>
 
-                    <a
-                        href="regret.php?id=<?= (int) $regret["regret_id"] ?>"
-                        class="button secondary"
-                    >
-                        Read Story
+                    <a href="<?= $storyUrl ?>" class="story-read">
+                        Read story <span>&rarr;</span>
                     </a>
-
                 </article>
-
+                <?php $i++; ?>
             <?php endwhile; ?>
 
         </section>
 
     <?php else: ?>
 
-        <section class="empty-stories">
-            <h2>No Stories Found</h2>
+        <section class="ui-card empty-box ui-in">
+            <h2>No stories found</h2>
             <p>
-                There are no published stories in this category yet.
-                Try another category or check back later.
+                No stories match your search. Try different words,
+                another category, or check back later.
             </p>
-
-            <a href="regrets.php" class="button primary">
-                View All Stories
-            </a>
+            <a href="regrets.php" class="ui-btn primary">View all stories</a>
         </section>
 
     <?php endif; ?>
@@ -274,12 +464,12 @@ $regrets = $stmt->get_result();
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
+    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
 </footer>
 
+<script src="js/ui.js"></script>
 </body>
 </html>
-
 <?php
 $stmt->close();
 $conn->close();

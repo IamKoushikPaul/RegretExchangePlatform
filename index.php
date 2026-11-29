@@ -1,5 +1,12 @@
 <?php
 session_start();
+
+// Logged-in users go straight to their dashboard
+if (isset($_SESSION["user_id"])) {
+    header("Location: dashboard.php");
+    exit;
+}
+
 require_once __DIR__ . "/includes/database.php";
 
 // ---------- Optional photos ----------
@@ -24,22 +31,24 @@ $teamMembers = [
     [
         "name"       => "Koushik Paul",
         "department" => "CSE",
-        "id"         => "Student ID",
-        "email"      => "Koushik2005paul@gmail.com",
+        
+        "email"      => "koushik2005paul@gmail.com",
         "photo"      => "images/team/member1.jpg",
     ],
     [
         "name"       => "Mustasim Fuad",
         "department" => "CSE",
-        "id"         => "Student ID",
-        "email"      => "mustasimfuad14@gmail.com",
+        //"id"         => "41",
+        "email"      => "mustasimfuad2317@gmail.com",
         "photo"      => "images/team/member2.jpg",
     ],
 ];
 
 $advisors = [
     [
-        "name"  => "Mad. Delwar Shahadat Dipu",
+        "name"  => "Md. Delwar Shahadat Deepu (Lecturer)",
+        //"Department" => "CSE",
+        //"Designation" => "Lecturer",
         "email" => "deepu@nub.ac.bd",
         "photo" => "images/advisors/advisor1.jpg",
     ],
@@ -940,6 +949,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
     <a class="logo" href="index.php">Regret<span>Exchange</span></a>
     <p>Learn from mistakes. Grow from experiences.</p>
     <p>&copy; <?= date("Y") ?> Regret Exchange</p>
+    <p><a href="admin_login.php" style="font-size: 12px; opacity: 0.55;">Admin</a></p>
 </footer>
 
 <script>

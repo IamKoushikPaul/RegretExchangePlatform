@@ -1,0 +1,6 @@
+includes/database.php
+includes/mail_config.php
+.vscode/
+test_db.php
+uploads/avatars/*
+!uploads/avatars/.htaccess

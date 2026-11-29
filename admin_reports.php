@@ -1,213 +1,218 @@
 <?php
 session_start();
 
-require_once 'includes/database.php';
+require_once __DIR__ . "/includes/database.php";
+require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/admin_guard.php";
 
-// Only admins can access this page
-if (
-    !isset($_SESSION['user_id']) ||
-    !isset($_SESSION['user_role']) ||
-    $_SESSION['user_role'] !== 'admin'
-) {
-    header('Location: admin_login.php');
+// Which reports to show
+$filter = $_GET["status"] ?? "all";
+if (!in_array($filter, ["all", "pending", "reviewed", "resolved", "dismissed"], true)) {
+    $filter = "all";
+}
+
+$messages = [
+    "reviewed"  => "Report marked as reviewed.",
+    "resolved"  => "Report marked as resolved.",
+    "dismissed" => "Report dismissed.",
+    "error"     => "Could not change this report. Please try again.",
+];
+
+// ---------- Change the status of a report ----------
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $reportId = filter_input(INPUT_POST, "report_id", FILTER_VALIDATE_INT);
+    $newStatus = $_POST["status"] ?? "";
+    $result = "error";
+
+    if (
+        csrf_valid() &&
+        $reportId && $reportId > 0 &&
+        in_array($newStatus, ["reviewed", "resolved", "dismissed"], true)
+    ) {
+        $stmt = $conn->prepare("UPDATE reports SET status = ? WHERE report_id = ?");
+        $stmt->bind_param("si", $newStatus, $reportId);
+
+        if ($stmt->execute()) {
+            $result = $newStatus;
+        }
+
+        $stmt->close();
+    }
+
+    $conn->close();
+    header(
+        "Location: admin_reports.php?status=" . urlencode($filter)
+        . "&msg=" . $result
+    );
     exit;
 }
 
-$message = "";
+$message = $messages[$_GET["msg"] ?? ""] ?? "";
+$messageIsError = ($_GET["msg"] ?? "") === "error";
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// Numbers for the tabs
+$tabCounts = ["all" => 0, "pending" => 0, "reviewed" => 0, "resolved" => 0, "dismissed" => 0];
+$result = $conn->query("SELECT status, COUNT(*) AS total FROM reports GROUP BY status");
 
-    $report_id = filter_input(
-        INPUT_POST,
-        'report_id',
-        FILTER_VALIDATE_INT
-    );
-
-    $new_status = $_POST['status'] ?? '';
-
-    $allowed_statuses = [
-        'reviewed',
-        'resolved',
-        'dismissed'
-    ];
-
-    if (
-        $report_id &&
-        in_array($new_status, $allowed_statuses, true)
-    ) {
-        $update_stmt = $conn->prepare("
-            UPDATE reports
-            SET status = ?
-            WHERE report_id = ?
-        ");
-
-        $update_stmt->bind_param(
-            "si",
-            $new_status,
-            $report_id
-        );
-
-        if ($update_stmt->execute()) {
-            $message = "Report status updated successfully.";
-        } else {
-            $message = "Unable to update report status.";
-        }
-
-        $update_stmt->close();
-    } else {
-        $message = "Invalid report information.";
+while ($result && $row = $result->fetch_assoc()) {
+    if (isset($tabCounts[$row["status"]])) {
+        $tabCounts[$row["status"]] = (int) $row["total"];
     }
+
+    $tabCounts["all"] += (int) $row["total"];
 }
-// Get all reports
-$stmt = $conn->prepare("
-    SELECT
-        rp.report_id,
-        rp.reason,
-        rp.status,
-        rp.created_at,
-        u.name AS reporter_name,
-        r.regret_id,
-        r.title AS story_title
-    FROM reports rp
-    JOIN users u ON rp.user_id = u.user_id
-    JOIN regrets r ON rp.regret_id = r.regret_id
-    ORDER BY rp.created_at DESC
-");
+
+// ---------- Get reports ----------
+$sql = "SELECT
+            rp.report_id,
+            rp.reason,
+            rp.status,
+            rp.created_at,
+            u.name AS reporter_name,
+            r.regret_id,
+            r.title AS story_title
+        FROM reports rp
+        JOIN users u ON rp.user_id = u.user_id
+        JOIN regrets r ON rp.regret_id = r.regret_id";
+
+if ($filter !== "all") {
+    $sql .= " WHERE rp.status = ?";
+}
+
+$sql .= " ORDER BY (rp.status = 'pending') DESC, rp.created_at DESC LIMIT 200";
+
+$stmt = $conn->prepare($sql);
+
+if ($filter !== "all") {
+    $stmt->bind_param("s", $filter);
+}
 
 $stmt->execute();
 $reports = $stmt->get_result();
-?>
 
+$statusColors = [
+    "pending"   => "amber",
+    "reviewed"  => "",
+    "resolved"  => "green",
+    "dismissed" => "grey",
+];
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Admin Reports | Regret Exchange</title>
     <link rel="stylesheet" href="css/style.css">
-
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f6f9;
-            margin: 0;
-            padding: 25px;
-            color: #222;
-        }
-
-        .container {
-            max-width: 1000px;
-            margin: auto;
-        }
-
-        .report {
-            background: white;
-            padding: 20px;
-            margin-bottom: 15px;
-            border-radius: 8px;
-            border-left: 5px solid #dc2626;
-        }
-
-        .status {
-            font-weight: bold;
-            color: #b45309;
-        }
-
-        a {
-            color: #2563eb;
-        }
-    </style>
 </head>
-
 <body>
-<div class="container">
 
-    <p><a href="admin_comments.php">Manage Comments</a> |
-        <a href="admin_users.php">Manage Users</a> |
-        <a href="admin_statistics.php">Statistics</a> |
-        <a href="dashboard.php">← Back to Dashboard</a></p>
+<?php require __DIR__ . "/includes/page_bg.php"; ?>
+<?php require __DIR__ . "/includes/navbar.php"; ?>
 
-    <h1>Admin — Reported Stories 🚩</h1>
+<div class="admin-shell">
+    <?php require __DIR__ . "/includes/admin_sidebar.php"; ?>
 
-<?php if ($message !== ''): ?>
-    <p><?= htmlspecialchars($message) ?></p>
-<?php endif; ?>
-    <?php if ($reports->num_rows > 0): ?>
+    <main class="admin-content">
 
-        <?php while ($report = $reports->fetch_assoc()): ?>
+        <h1>Reported Stories</h1>
+        <p class="admin-subtitle">Review stories that users have reported.</p>
 
-            <div class="report">
+        <?php if ($message !== ""): ?>
+            <div class="admin-flash <?= $messageIsError ? "error" : "" ?>">
+                <?= htmlspecialchars($message) ?>
+            </div>
+        <?php endif; ?>
 
-                <h3>
-                    <?= htmlspecialchars($report['story_title']) ?>
-                </h3>
+        <div class="admin-toolbar">
+            <nav class="admin-tabs">
+                <?php foreach ($tabCounts as $key => $count): ?>
+                    <a
+                        href="admin_reports.php?status=<?= $key ?>"
+                        class="<?= $filter === $key ? "active" : "" ?>"
+                    ><?= ucfirst($key) ?> (<?= $count ?>)</a>
+                <?php endforeach; ?>
+            </nav>
+        </div>
 
-                <p>
-                    <strong>Reported by:</strong>
-                    <?= htmlspecialchars($report['reporter_name']) ?>
-                </p>
+        <?php if ($reports->num_rows > 0): ?>
 
-                <p>
-                    <strong>Reason:</strong>
-                    <?= nl2br(htmlspecialchars($report['reason'])) ?>
-                </p>
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Story</th>
+                            <th>Reported by</th>
+                            <th>Reason</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Decision</th>
+                        </tr>
+                    </thead>
+                    <tbody>
 
-                <p>
-                    <strong>Status:</strong>
-                    <span class="status">
-                        <?= htmlspecialchars($report['status']) ?>
-                    </span>
-                </p>
-                
-<form method="POST">
-    <input
-        type="hidden"
-        name="report_id"
-        value="<?= (int) $report['report_id'] ?>"
-    >
+                    <?php while ($report = $reports->fetch_assoc()): ?>
+                        <tr>
+                            <td>
+                                <a href="regret.php?id=<?= (int) $report["regret_id"] ?>">
+                                    <?= htmlspecialchars($report["story_title"]) ?>
+                                </a>
+                            </td>
+                            <td><?= htmlspecialchars($report["reporter_name"]) ?></td>
+                            <td class="reason">
+                                <?= nl2br(htmlspecialchars($report["reason"])) ?>
+                            </td>
+                            <td>
+                                <span class="ui-tag <?= $statusColors[$report["status"]] ?? "grey" ?>">
+                                    <?= htmlspecialchars(ucfirst($report["status"])) ?>
+                                </span>
+                            </td>
+                            <td>
+                                <?= htmlspecialchars(date(
+                                    "d M Y",
+                                    strtotime($report["created_at"])
+                                )) ?>
+                            </td>
+                            <td>
+                                <div class="row-actions">
+                                    <?php foreach (["reviewed" => "Reviewed", "resolved" => "Resolved", "dismissed" => "Dismiss"] as $value => $label): ?>
+                                        <?php if ($report["status"] !== $value): ?>
+                                            <form method="POST">
+                                                <?= csrf_field() ?>
+                                                <input
+                                                    type="hidden"
+                                                    name="report_id"
+                                                    value="<?= (int) $report["report_id"] ?>"
+                                                >
+                                                <input type="hidden" name="status" value="<?= $value ?>">
+                                                <button
+                                                    type="submit"
+                                                    class="ui-btn small <?= $value === "dismissed" ? "outline" : "primary" ?>"
+                                                ><?= $label ?></button>
+                                            </form>
+                                        <?php endif; ?>
+                                    <?php endforeach; ?>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endwhile; ?>
 
-    <label for="status_<?= (int) $report['report_id'] ?>">
-        Update Status:
-    </label>
-
-    <select
-        id="status_<?= (int) $report['report_id'] ?>"
-        name="status"
-        required
-    >
-        <option value="reviewed">Reviewed</option>
-        <option value="resolved">Resolved</option>
-        <option value="dismissed">Dismissed</option>
-    </select>
-
-    <button type="submit">Update Status</button>
-</form>
-                <p>
-                    <strong>Date:</strong>
-                    <?= htmlspecialchars($report['created_at']) ?>
-                </p>
-
-                <p>
-                    <a href="regret.php?id=<?= (int) $report['regret_id'] ?>">
-                        View Story
-                    </a>
-                </p>
-
+                    </tbody>
+                </table>
             </div>
 
-        <?php endwhile; ?>
+        <?php else: ?>
 
-    <?php else: ?>
+            <div class="admin-empty">No reports found.</div>
 
-        <p>No reports have been submitted yet.</p>
+        <?php endif; ?>
 
-    <?php endif; ?>
-
+    </main>
 </div>
+
+<script src="js/ui.js"></script>
 </body>
 </html>
-
 <?php
 $stmt->close();
 $conn->close();

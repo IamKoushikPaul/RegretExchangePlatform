@@ -40,10 +40,9 @@ document.querySelectorAll(".support-form").forEach(function (form) {
                     return;
                 }
 
-                // Update the button text and the number
-                label.textContent = data.supported
-                    ? "❤️"
-                    : "🤍";
+                // Update the button text, colour and the number
+                label.textContent = data.supported ? "Supported" : "Helpful";
+                button.classList.toggle("supported", data.supported);
                 count.textContent = data.count;
 
                 // Small "pop" animation

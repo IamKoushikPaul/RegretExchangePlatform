@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 
@@ -128,12 +127,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             background: #f3f4f6;
         }
     </style>
+    <link rel="stylesheet" href="css/inner-pages.css">
 </head>
 
 <body>
 <div class="container">
 
-    <p><a href="regret.php?id=<?= $regret_id ?>">← Back to Story</a></p>
+    <a href="regret.php?id=<?= $regret_id ?>" class="back-link">
+        <span class="back-arrow" aria-hidden="true"></span>
+        <span>Back to Story</span>
+    </a>
 
     <h1>Report This Story</h1>
 

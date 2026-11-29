@@ -10,8 +10,21 @@ if (!isset($_SESSION["user_id"])) {
 
 $userId = (int) $_SESSION["user_id"];
 $userName = $_SESSION["user_name"] ?? "User";
+$isAdmin = ($_SESSION["user_role"] ?? "") === "admin";
 
-// Load this user's profile picture
+// Small helper: run a query with one number as the result
+function count_for_user(mysqli $conn, string $sql, int $userId): int
+{
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("i", $userId);
+    $stmt->execute();
+    $count = (int) $stmt->get_result()->fetch_row()[0];
+    $stmt->close();
+
+    return $count;
+}
+
+// Profile picture
 $stmt = $conn->prepare("SELECT profile_picture FROM users WHERE user_id = ?");
 $stmt->bind_param("i", $userId);
 $stmt->execute();
@@ -24,253 +37,296 @@ $avatarUrl = preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $pictureFile)
     : null;
 $initial = mb_strtoupper(mb_substr($userName, 0, 1)) ?: "U";
 
-// Count this user's published regrets
-$sql = "SELECT COUNT(*) AS total
-        FROM regrets
-        WHERE user_id = ? AND status = 'published'";
+// Numbers for the cards
+$publishedCount = count_for_user(
+    $conn,
+    "SELECT COUNT(*) FROM regrets WHERE user_id = ? AND status = 'published'",
+    $userId
+);
 
-$stmt = $conn->prepare($sql);
+$totalCount = count_for_user(
+    $conn,
+    "SELECT COUNT(*) FROM regrets WHERE user_id = ?",
+    $userId
+);
+
+$supportCount = count_for_user(
+    $conn,
+    "SELECT COUNT(*)
+     FROM supports s
+     JOIN regrets r ON s.regret_id = r.regret_id
+     WHERE r.user_id = ?",
+    $userId
+);
+
+$unreadCount = count_for_user(
+    $conn,
+    "SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0",
+    $userId
+);
+
+// Recent regrets of this user
+$stmt = $conn->prepare("
+    SELECT regret_id, title, status, created_at
+    FROM regrets
+    WHERE user_id = ?
+    ORDER BY created_at DESC
+    LIMIT 5
+");
 $stmt->bind_param("i", $userId);
 $stmt->execute();
-
-$publishedResult = $stmt->get_result();
-$publishedCount = $publishedResult->fetch_assoc()["total"];
-
-$stmt->close();
-
-// Count all this user's regrets
-$sql = "SELECT COUNT(*) AS total
-        FROM regrets
-        WHERE user_id = ?";
-
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("i", $userId);
-$stmt->execute();
-
-$totalResult = $stmt->get_result();
-$totalCount = $totalResult->fetch_assoc()["total"];
-
-$stmt->close();
-
-// Get this user's recent regrets
-$sql = "SELECT regret_id, title, status, created_at
-        FROM regrets
-        WHERE user_id = ?
-        ORDER BY created_at DESC
-        LIMIT 5";
-
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("i", $userId);
-$stmt->execute();
-
 $myRegrets = $stmt->get_result();
+$stmt->close();
 
+// The four number cards
+$statCards = [
+    ["Published Regrets", $publishedCount, "Visible to other users", "my_regrets.php"],
+    ["Total Regrets",     $totalCount,     "All your stories",       "my_regrets.php"],
+    ["Helpful Votes",     $supportCount,   "People you helped",      "my_regrets.php"],
+    ["Unread Alerts",     $unreadCount,    "New notifications",      "notifications.php"],
+];
+
+// Shortcut tiles
+$tiles = [
+    ["Explore Stories", "Read what others learned",       "regrets.php"],
+    ["My Regrets",      "Edit or delete your stories",    "my_regrets.php"],
+    ["My Profile",      "See your account details",       "profile.php"],
+    ["Edit Profile",    "Change photo, name and bio",     "edit_profile.php"],
+    ["Notifications",   "Support and comments on stories", "notifications.php"],
+];
+
+$adminTiles = [
+    ["Stories",    "Publish or hide stories",   "admin_stories.php"],
+    ["Comments",   "Hide or delete comments",   "admin_comments.php"],
+    ["Users",      "Block or unblock users",    "admin_users.php"],
+    ["Reports",    "Review reported stories",   "admin_reports.php"],
+    ["Statistics", "Numbers and charts",        "admin_statistics.php"],
+    ["Categories",    "Add, rename or remove topics",   "admin_categories.php"],
+    ["Announcements", "Send a message to all users",    "admin_announcements.php"],
+];
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Dashboard | Regret Exchange</title>
     <link rel="stylesheet" href="css/style.css">
 
     <style>
-        .dashboard {
-            max-width: 1100px;
-            margin: 40px auto;
-            padding: 0 20px;
-        }
-
-        .welcome-box {
-            background: #eef2ff;
-            padding: 30px;
-            border-radius: 12px;
-            margin-bottom: 25px;
-        }
-
-        .welcome-box h1 {
-            margin-bottom: 10px;
-        }
-
-        .welcome-box {
+        .welcome {
             display: flex;
             align-items: center;
-            gap: 22px;
+            gap: 24px;
         }
 
-        .avatar {
-            width: 96px;
-            height: 96px;
-            border-radius: 50%;
+        .welcome-avatar {
             flex-shrink: 0;
+            width: 104px;
+            height: 104px;
+            border-radius: 50%;
             object-fit: cover;
-            border: 3px solid #fff;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+            border: 4px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25);
+            animation: avatarPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s backwards;
         }
 
-        .avatar-placeholder {
+        .welcome-initial {
             display: flex;
             align-items: center;
             justify-content: center;
-            background: #6366f1;
-            color: #fff;
-            font-size: 38px;
-            font-weight: 700;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            font-size: 42px;
+            font-weight: 800;
         }
 
-        @media (max-width: 600px) {
-            .welcome-box {
-                flex-direction: column;
-                text-align: center;
-            }
+        @keyframes avatarPop {
+            from { opacity: 0; transform: scale(0.5); }
+            to   { opacity: 1; transform: scale(1); }
         }
 
-        .dashboard-stats {
+        .stat-grid {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 20px;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 18px;
             margin-bottom: 30px;
         }
 
-        .stat-card,
-        .recent-card {
-            background: #fff;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            padding: 22px;
-        }
-
-        .stat-card h2 {
-            font-size: 30px;
-            margin: 10px 0;
-            color: #4f46e5;
-        }
-
-        .dashboard-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-bottom: 30px;
-        }
-
-        .dashboard-actions a {
+        .stat-tile {
+            display: block;
+            position: relative;
+            overflow: hidden;
             text-decoration: none;
+            color: inherit;
         }
 
-        .regret-row {
-            padding: 16px 0;
-            border-bottom: 1px solid #e2e8f0;
+        .stat-tile::after {
+            content: "";
+            position: absolute;
+            right: -30px;
+            bottom: -30px;
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            background: rgba(99, 102, 241, 0.08);
+            transition: transform 0.4s ease;
         }
 
-        .regret-row:last-child {
-            border-bottom: none;
+        .stat-tile:hover::after {
+            transform: scale(1.5);
         }
 
-        .regret-row h3 {
-            margin-bottom: 8px;
-        }
-
-        .regret-row p {
+        .stat-tile p {
+            margin: 0;
             color: #64748b;
             font-size: 14px;
         }
 
-        .status {
+        .stat-tile h2 {
+            margin: 6px 0;
+            font-size: 40px;
+            color: #4f46e5;
+            line-height: 1.1;
+        }
+
+        .stat-tile small {
+            color: #94a3b8;
+        }
+
+        .stat-tile.alert-tile h2 {
+            color: #dc2626;
+        }
+
+        .section-heading-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 6px 0 16px;
+        }
+
+        .section-heading-row h2 {
+            margin: 0;
+            font-size: 21px;
+        }
+
+        .tile-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+            margin-bottom: 34px;
+        }
+
+        .link-tile {
+            display: block;
+            padding: 20px;
+            border-left: 5px solid #6366f1;
+            text-decoration: none;
+            color: inherit;
+        }
+
+        .link-tile strong {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: #1e293b;
+            font-size: 16px;
+        }
+
+        .link-tile .link-arrow {
+            color: #6366f1;
+            transition: transform 0.25s ease;
+        }
+
+        .link-tile:hover .link-arrow {
+            transform: translateX(6px);
+        }
+
+        .link-tile small {
+            display: block;
+            margin-top: 6px;
+            color: #64748b;
+        }
+
+        .link-tile.admin {
+            border-left-color: #0f172a;
+        }
+
+        .badge-count {
             display: inline-block;
-            margin-top: 8px;
-            padding: 4px 9px;
+            min-width: 20px;
+            margin-left: 8px;
+            padding: 1px 7px;
             border-radius: 20px;
-            background: #eef2ff;
-            color: #4338ca;
+            background: #ef4444;
+            color: #ffffff;
             font-size: 12px;
+            line-height: 18px;
+            text-align: center;
         }
 
-        @media (max-width: 600px) {
-            .dashboard-stats {
-                grid-template-columns: 1fr;
+        .regret-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .regret-list li {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 16px 0;
+            border-bottom: 1px solid #eef2f7;
+        }
+
+        .regret-list li:last-child {
+            border-bottom: none;
+        }
+
+        .regret-list a.title {
+            color: #1e293b;
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .regret-list a.title:hover {
+            color: #4f46e5;
+        }
+
+        .regret-list small {
+            display: block;
+            margin-top: 4px;
+            color: #94a3b8;
+        }
+
+        .regret-actions {
+            display: flex;
+            flex-shrink: 0;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .empty-recent {
+            padding: 18px 0;
+            text-align: center;
+            color: #64748b;
+        }
+
+        @media (max-width: 700px) {
+            .welcome {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .regret-list li {
+                flex-direction: column;
+                align-items: flex-start;
             }
         }
 
-        /* ---------- Page-load animation ---------- */
-        @keyframes dashboardFadeUp {
-            from {
-                opacity: 0;
-                transform: translateY(26px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        @keyframes dashboardPopIn {
-            from {
-                opacity: 0;
-                transform: scale(0.5);
-            }
-            to {
-                opacity: 1;
-                transform: scale(1);
-            }
-        }
-
-        .welcome-box,
-        .stat-card,
-        .dashboard-actions a,
-        .recent-card,
-        .regret-row {
-            animation: dashboardFadeUp 0.6s ease backwards;
-        }
-
-        .avatar {
-            animation: dashboardPopIn 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-            animation-delay: 0.2s;
-        }
-
-        .welcome-box { animation-delay: 0.05s; }
-
-        .stat-card:nth-child(1) { animation-delay: 0.25s; }
-        .stat-card:nth-child(2) { animation-delay: 0.35s; }
-
-        .dashboard-actions a:nth-child(1) { animation-delay: 0.45s; }
-        .dashboard-actions a:nth-child(2) { animation-delay: 0.50s; }
-        .dashboard-actions a:nth-child(3) { animation-delay: 0.55s; }
-        .dashboard-actions a:nth-child(4) { animation-delay: 0.60s; }
-        .dashboard-actions a:nth-child(5) { animation-delay: 0.65s; }
-        .dashboard-actions a:nth-child(6) { animation-delay: 0.70s; }
-        .dashboard-actions a:nth-child(7) { animation-delay: 0.75s; }
-        .dashboard-actions a:nth-child(8) { animation-delay: 0.80s; }
-        .dashboard-actions a:nth-child(9) { animation-delay: 0.85s; }
-
-        .recent-card { animation-delay: 0.8s; }
-
-        .regret-row:nth-of-type(1) { animation-delay: 0.95s; }
-        .regret-row:nth-of-type(2) { animation-delay: 1.05s; }
-        .regret-row:nth-of-type(3) { animation-delay: 1.15s; }
-        .regret-row:nth-of-type(4) { animation-delay: 1.25s; }
-        .regret-row:nth-of-type(5) { animation-delay: 1.35s; }
-
-        /* Small lift when the mouse is over a card or button */
-        .stat-card,
-        .dashboard-actions a {
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .stat-card:hover,
-        .dashboard-actions a:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12);
-        }
-
-        /* Respect people who turn animations off in their device */
         @media (prefers-reduced-motion: reduce) {
-            .welcome-box,
-            .stat-card,
-            .dashboard-actions a,
-            .recent-card,
-            .regret-row,
-            .avatar {
+            .welcome-avatar {
                 animation: none;
             }
         }
@@ -278,156 +334,168 @@ $myRegrets = $stmt->get_result();
 </head>
 <body>
 
-<header class="navbar">
-    <a class="logo" href="index.php">
-        Regret<span>Exchange</span>
-    </a>
+<?php require __DIR__ . "/includes/page_bg.php"; ?>
+<?php require __DIR__ . "/includes/navbar.php"; ?>
 
-    <nav>
-        <a href="index.php">Home</a>
-        <a href="categories.php">Categories</a>
-        <a href="dashboard.php">Dashboard</a>
-        <a href="logout.php">Logout</a>
-    </nav>
-</header>
+<main class="ui-page">
 
-<main class="dashboard">
+    <!-- ===== Welcome banner ===== -->
+    <section class="page-hero">
+        <div class="welcome">
+            <?php if ($avatarUrl): ?>
+                <img
+                    class="welcome-avatar"
+                    src="<?= htmlspecialchars($avatarUrl) ?>"
+                    alt="Your profile picture"
+                >
+            <?php else: ?>
+                <div class="welcome-avatar welcome-initial">
+                    <?= htmlspecialchars($initial) ?>
+                </div>
+            <?php endif; ?>
 
-    <section class="welcome-box">
-        <?php if ($avatarUrl): ?>
-            <img
-                class="avatar"
-                src="<?= htmlspecialchars($avatarUrl) ?>"
-                alt="Your profile picture"
-            >
-        <?php else: ?>
-            <div class="avatar avatar-placeholder">
-                <?= htmlspecialchars($initial) ?>
+            <div>
+                <span class="hero-eyebrow">
+                    <?= $isAdmin ? "Admin dashboard" : "Your dashboard" ?>
+                </span>
+                <h1>Welcome back, <?= htmlspecialchars($userName) ?>!</h1>
+                <p>
+                    Learn from your experiences and help others
+                    learn from yours.
+                </p>
+
+                <div class="page-hero-actions">
+                    <?php if ($isAdmin): ?>
+                        <a href="admin_statistics.php" class="ui-btn light">
+                            Open Admin Panel
+                        </a>
+                    <?php endif; ?>
+                    <a href="create_regret.php" class="ui-btn <?= $isAdmin ? "ghost" : "light" ?>">
+                        + Share Your Regret
+                    </a>
+                    <a href="edit_profile.php" class="ui-btn ghost">
+                        Edit Profile
+                    </a>
+                </div>
             </div>
-        <?php endif; ?>
-
-        <div>
-            <h1>
-                Welcome, <?= htmlspecialchars($userName) ?>!
-            </h1>
-
-            <p>
-                Learn from your experiences and help others learn from yours.
-            </p>
-
         </div>
     </section>
 
-    <section class="dashboard-stats">
-
-        <div class="stat-card">
-            <p>Your Published Regrets</p>
-            <h2><?= (int) $publishedCount ?></h2>
-            <p>Stories visible to other users.</p>
-        </div>
-
-        <div class="stat-card">
-            <p>Your Total Regrets</p>
-            <h2><?= (int) $totalCount ?></h2>
-            <p>All your stories in the system.</p>
-        </div>
-
+    <!-- ===== Number cards ===== -->
+    <section class="stat-grid">
+        <?php foreach ($statCards as $index => [$label, $value, $note, $link]): ?>
+            <a
+                href="<?= $link ?>"
+                class="ui-card hover stat-tile ui-in <?= $label === "Unread Alerts" && $value > 0 ? "alert-tile" : "" ?>"
+                style="--d: <?= 0.15 + $index * 0.08 ?>s;"
+            >
+                <p><?= htmlspecialchars($label) ?></p>
+                <h2 data-count="<?= (int) $value ?>"><?= (int) $value ?></h2>
+                <small><?= htmlspecialchars($note) ?></small>
+            </a>
+        <?php endforeach; ?>
     </section>
 
-<section class="dashboard-actions">
+    <!-- ===== Shortcuts ===== -->
+    <div class="section-heading-row ui-in" style="--d: 0.4s;">
+        <h2>Quick Actions</h2>
+    </div>
 
-    <a href="create_regret.php" class="button primary">
-        + Share Your Regret
-    </a>
+    <section class="tile-grid">
+        <?php foreach ($tiles as $index => [$title, $text, $link]): ?>
+            <a
+                href="<?= $link ?>"
+                class="ui-card hover link-tile ui-in"
+                style="--d: <?= 0.45 + $index * 0.06 ?>s;"
+            >
+                <strong>
+                    <span>
+                        <?= htmlspecialchars($title) ?>
+                        <?php if ($link === "notifications.php" && $unreadCount > 0): ?>
+                            <span class="badge-count"><?= $unreadCount ?></span>
+                        <?php endif; ?>
+                    </span>
+                    <span class="link-arrow">&rarr;</span>
+                </strong>
+                <small><?= htmlspecialchars($text) ?></small>
+            </a>
+        <?php endforeach; ?>
+    </section>
 
-    <a href="regrets.php" class="button secondary">
-        Explore Stories
-    </a>
+    <?php if ($isAdmin): ?>
+        <div class="section-heading-row ui-in" style="--d: 0.6s;">
+            <h2>Admin Tools</h2>
+        </div>
 
-    <a href="profile.php" class="button secondary">
-        My Profile
-    </a>
-
-    <a href="edit_profile.php" class="button secondary">
-        Edit Profile
-    </a>
-
-    <a href="notifications.php" class="button secondary">
-        My Notifications
-    </a>
-
-    <a href="my_regrets.php" class="button secondary">
-        My Regrets
-    </a>
-
-    <?php if (($_SESSION['user_role'] ?? '') === 'admin'): ?>
-
-        <a href="admin_stories.php" class="button secondary">
-            Admin Story Management
-        </a>
-
-        <a href="admin_reports.php" class="button secondary">
-            Admin Report Management
-        </a>
-
-        <a href="admin_comments.php" class="button secondary">
-            Admin Comment Management
-        </a>
-
-        <a href="admin_users.php" class="button secondary">
-            Admin User Management
-        </a>
-
-        <a href="admin_statistics.php" class="button secondary">
-            Admin Statistics
-        </a>
-
+        <section class="tile-grid">
+            <?php foreach ($adminTiles as $index => [$title, $text, $link]): ?>
+                <a
+                    href="<?= $link ?>"
+                    class="ui-card hover link-tile admin ui-in"
+                    style="--d: <?= 0.65 + $index * 0.06 ?>s;"
+                >
+                    <strong>
+                        <span><?= htmlspecialchars($title) ?></span>
+                        <span class="link-arrow">&rarr;</span>
+                    </strong>
+                    <small><?= htmlspecialchars($text) ?></small>
+                </a>
+            <?php endforeach; ?>
+        </section>
     <?php endif; ?>
 
-</section>
-
-
-
-    <section class="recent-card">
-        <h2>My Recent Regrets</h2>
+    <!-- ===== Recent regrets ===== -->
+    <section class="ui-card ui-in" style="--d: 0.7s;">
+        <div class="section-heading-row" style="margin-top: 0;">
+            <h2>My Recent Regrets</h2>
+            <a href="my_regrets.php" class="ui-btn outline small">View all</a>
+        </div>
 
         <?php if ($myRegrets->num_rows > 0): ?>
 
-            <?php while ($regret = $myRegrets->fetch_assoc()): ?>
+            <ul class="regret-list">
+                <?php while ($regret = $myRegrets->fetch_assoc()): ?>
+                    <li>
+                        <div>
+                            <?php if ($regret["status"] === "published"): ?>
+                                <a class="title" href="regret.php?id=<?= (int) $regret["regret_id"] ?>">
+                                    <?= htmlspecialchars($regret["title"]) ?>
+                                </a>
+                            <?php else: ?>
+                                <span class="title" style="font-weight:700;">
+                                    <?= htmlspecialchars($regret["title"]) ?>
+                                </span>
+                            <?php endif; ?>
 
-                <div class="regret-row">
-                    <h3>
-                        <?php if ($regret["status"] === "published"): ?>
-                            <a href="regret.php?id=<?= (int) $regret["regret_id"] ?>">
-                                <?= htmlspecialchars($regret["title"]) ?>
-                            </a>
-                        <?php else: ?>
-                            <?= htmlspecialchars($regret["title"]) ?>
-                        <?php endif; ?>
-                    </h3>
+                            <small>
+                                Created on
+                                <?= htmlspecialchars(date(
+                                    "d M Y",
+                                    strtotime($regret["created_at"])
+                                )) ?>
+                            </small>
+                        </div>
 
-                    <p>
-                        Created on
-                        <?= htmlspecialchars(date(
-                            "d M Y",
-                            strtotime($regret["created_at"])
-                        )) ?>
-                    </p>
-
-                    <span class="status">
-                        <?= htmlspecialchars(ucfirst($regret["status"])) ?>
-                    </span>
-                </div>
-
-            <?php endwhile; ?>
+                        <div class="regret-actions">
+                            <span class="ui-tag <?= $regret["status"] === "published" ? "green" : "red" ?>">
+                                <?= htmlspecialchars(ucfirst($regret["status"])) ?>
+                            </span>
+                            <a
+                                href="edit_regret.php?id=<?= (int) $regret["regret_id"] ?>"
+                                class="ui-btn outline small"
+                            >Edit</a>
+                        </div>
+                    </li>
+                <?php endwhile; ?>
+            </ul>
 
         <?php else: ?>
 
-            <p>You haven't shared any regrets yet.</p>
-
-            <p>
-                Start by sharing an experience and the lesson you learned.
-            </p>
+            <div class="empty-recent">
+                <p>You haven't shared any regrets yet.</p>
+                <p>Start by sharing an experience and the lesson you learned.</p>
+                <a href="create_regret.php" class="ui-btn primary">Share Your First Regret</a>
+            </div>
 
         <?php endif; ?>
     </section>
@@ -436,54 +504,12 @@ $myRegrets = $stmt->get_result();
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
+    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
 </footer>
 
-
-<script>
-    // Count the numbers up from 0 when the dashboard opens
-    (function () {
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            return;
-        }
-
-        document.querySelectorAll(".stat-card h2").forEach(function (el) {
-            var target = parseInt(el.textContent, 10);
-
-            if (isNaN(target) || target <= 0) {
-                return;
-            }
-
-            var duration = 1000;
-            var start = null;
-            el.textContent = "0";
-
-            function step(time) {
-                if (start === null) {
-                    start = time;
-                }
-
-                var progress = Math.min((time - start) / duration, 1);
-                var eased = 1 - Math.pow(1 - progress, 3);
-
-                el.textContent = Math.round(target * eased);
-
-                if (progress < 1) {
-                    requestAnimationFrame(step);
-                }
-            }
-
-            setTimeout(function () {
-                requestAnimationFrame(step);
-            }, 400);
-        });
-    })();
-</script>
-
+<script src="js/ui.js"></script>
 </body>
 </html>
-
 <?php
-$stmt->close();
 $conn->close();
 ?>

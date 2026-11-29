@@ -7,6 +7,7 @@ if (isset($_SESSION["user_id"])) {
     exit;
 }
 require_once __DIR__ . "/includes/database.php";
+require_once __DIR__ . "/includes/login_guard.php";
 
 $email = "";
 $error = "";
@@ -27,7 +28,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($email === "" || $password === "") {
         $error = "Please enter your email and password.";
     } else {
-        $sql = "SELECT user_id, name, email, password, role, status
+        $sql = "SELECT user_id, name, email, password, role, status,
+                       failed_logins,
+                       COALESCE(GREATEST(0, TIMESTAMPDIFF(
+                           SECOND, NOW(), locked_until)), 0) AS lock_seconds
                 FROM users
                 WHERE email = ?
                 LIMIT 1";
@@ -39,27 +43,47 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $result = $stmt->get_result();
         $user = $result->fetch_assoc();
 
-        $validLogin = $user
-            && $user["status"] === "active"
-            && password_verify($password, $user["password"]);
-
-        if ($validLogin && $user["role"] === "admin") {
-            // Admins must use their own login page
-            $error = "Admin accounts must log in from the Admin Login page.";
-        } elseif ($validLogin) {
-            session_regenerate_id(true);
-
-            $_SESSION["user_id"] = $user["user_id"];
-            $_SESSION["user_name"] = $user["name"];
-            $_SESSION["user_email"] = $user["email"];
-            $_SESSION["user_role"] = $user["role"];
-
-           session_write_close();
-
-header("Location: dashboard.php");
-exit;
+        if ($user && (int) $user["lock_seconds"] > 0) {
+            // Too many wrong passwords: this account must wait a few minutes
+            $error = login_lock_message((int) $user["lock_seconds"]);
         } else {
-            $error = "Invalid email or password, or your account is unavailable.";
+            $validLogin = $user
+                && $user["status"] === "active"
+                && password_verify($password, $user["password"]);
+
+            if ($validLogin && $user["role"] === "admin") {
+                // Admins must use their own login page
+                $error = "Admin accounts must log in from the Admin Login page.";
+            } elseif ($validLogin) {
+                login_clear_failures($conn, (int) $user["user_id"]);
+                session_regenerate_id(true);
+
+                $_SESSION["user_id"] = $user["user_id"];
+                $_SESSION["user_name"] = $user["name"];
+                $_SESSION["user_email"] = $user["email"];
+                $_SESSION["user_role"] = $user["role"];
+
+                session_write_close();
+
+                header("Location: dashboard.php");
+                exit;
+            } else {
+                if ($user && $user["status"] === "active") {
+                    $locked = login_register_failure(
+                        $conn,
+                        (int) $user["user_id"],
+                        (int) $user["failed_logins"]
+                    );
+
+                    if ($locked) {
+                        $error = login_lock_message(LOGIN_LOCK_MINUTES * 60);
+                    }
+                }
+
+                if ($error === "") {
+                    $error = "Invalid email or password, or your account is unavailable.";
+                }
+            }
         }
 
         $stmt->close();
@@ -198,7 +222,7 @@ exit;
 </head>
 <body>
 
-<?php require __DIR__ . "/includes/navbar.php"; ?>
+<?php $authKind = "login"; require __DIR__ . "/includes/auth_side.php"; ?>
 
 <main class="login-container">
     <h1>Welcome Back!</h1>
@@ -254,12 +278,14 @@ exit;
         Don't have an account?
         <a href="register.php">Create an account</a>
     </p>
+
+    <p class="login-footer" style="margin-top: 8px; font-size: 13px;">
+        <a href="admin_login.php" style="color: #94a3b8;">Admin? Sign in here</a>
+    </p>
 </main>
 
-<footer class="footer">
-    <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
-</footer>
+</div>
+<script src="js/auth.js"></script>
 
 
 <script>
