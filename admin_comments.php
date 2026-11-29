@@ -137,8 +137,8 @@ $comments = $stmt->get_result();
         }
 
         .filter-tabs a.active {
-            background: #4f46e5;
-            border-color: #4f46e5;
+            background: #6d28d9;
+            border-color: #6d28d9;
             color: #fff;
         }
 
@@ -206,7 +206,7 @@ $comments = $stmt->get_result();
             cursor: pointer;
             font: inherit;
             color: #fff;
-            background: #4f46e5;
+            background: #6d28d9;
         }
 
         .comment-actions button.danger {

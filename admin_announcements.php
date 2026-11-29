@@ -83,8 +83,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         .announce-card textarea:focus {
             outline: none;
-            border-color: #6366f1;
-            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+            border-color: #7c3aed;
+            box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.15);
         }
 
         .announce-card .ui-btn {

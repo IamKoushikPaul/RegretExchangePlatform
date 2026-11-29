@@ -313,8 +313,8 @@ $users = $stmt->get_result();
         }
 
         .filter-tabs a.active {
-            background: #4f46e5;
-            border-color: #4f46e5;
+            background: #6d28d9;
+            border-color: #6d28d9;
             color: #fff;
         }
 
@@ -336,7 +336,7 @@ $users = $stmt->get_result();
             padding: 9px 16px;
             border: none;
             border-radius: 7px;
-            background: #4f46e5;
+            background: #6d28d9;
             color: #fff;
             cursor: pointer;
             font: inherit;
@@ -396,8 +396,8 @@ $users = $stmt->get_result();
         }
 
         .badge.admin {
-            background: #eef2ff;
-            color: #4338ca;
+            background: #f5f3ff;
+            color: #5b21b6;
         }
 
         .users-table form {
@@ -437,7 +437,7 @@ $users = $stmt->get_result();
 
         .user-card strong {
             display: block;
-            color: #4f46e5;
+            color: #6d28d9;
             font-size: 30px;
             line-height: 1.2;
         }
@@ -453,21 +453,112 @@ $users = $stmt->get_result();
 
         .download-link {
             padding: 9px 16px;
-            border: 1.5px solid #c7d2fe;
+            border: 1.5px solid #ddd6fe;
             border-radius: 8px;
             background: #ffffff;
-            color: #4f46e5;
+            color: #6d28d9;
             font-weight: 600;
             text-decoration: none;
         }
 
         .download-link:hover {
-            background: #eef2ff;
+            background: #f5f3ff;
         }
 
         .shown-line {
             margin: 0 0 12px;
             color: #64748b;
+        }
+
+        /* ===== Tidy, compact layout (no broken words, one-line actions) ===== */
+        .admin-content > h1 { margin-bottom: 4px; }
+        .admin-content .admin-subtitle { margin: 0 0 18px; }
+
+        .user-cards { gap: 12px; margin-bottom: 16px; }
+        .user-card { padding: 12px 14px; }
+        .user-card strong { font-size: 26px; }
+        .toolbar { margin: 12px 0 10px; }
+        .shown-line { margin: 0 0 10px; font-size: 14px; }
+
+        .table-wrap {
+            border-radius: 16px;
+            box-shadow: 0 10px 28px rgba(91, 33, 182, 0.1);
+        }
+
+        .users-table { min-width: 1000px; }
+
+        .users-table th,
+        .users-table td {
+            padding: 12px 16px;
+            vertical-align: middle;
+            overflow-wrap: normal;
+            word-break: normal;
+        }
+
+        .users-table th {
+            padding-top: 14px;
+            padding-bottom: 14px;
+            white-space: nowrap;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #5b21b6;
+        }
+
+        .users-table td { font-size: 14.5px; }
+        .users-table td .badge,
+        .users-table td.num,
+        .users-table td:nth-child(7) { white-space: nowrap; }
+
+        .users-table td.email-cell { overflow-wrap: anywhere; min-width: 190px; }
+        .users-table td.num { text-align: center; font-weight: 600; }
+        .users-table th:nth-child(5),
+        .users-table th:nth-child(6) { text-align: center; }
+
+        .users-table tbody tr { transition: background 0.2s ease; }
+        .users-table tbody tr:hover { background: rgba(124, 58, 237, 0.05); }
+
+        .users-table .badge { padding: 4px 12px; font-weight: 600; }
+
+        .actions-cell { width: 1%; white-space: nowrap; }
+
+        .user-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 8px;
+        }
+
+        .user-actions form { margin: 0; }
+
+        .btn-details {
+            display: inline-block;
+            padding: 7px 14px;
+            border: 1.5px solid #ddd6fe;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #6d28d9;
+            font-size: 13.5px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+
+        .btn-details:hover { background: #f5f3ff; transform: translateY(-1px); }
+
+        .users-table .user-actions button {
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 600;
+            white-space: nowrap;
+            transition: filter 0.2s ease, transform 0.2s ease;
+        }
+
+        .users-table .user-actions button:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
         }
     </style>
 </head>
@@ -578,14 +669,14 @@ $users = $stmt->get_result();
                                         style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover;"
                                     >
                                 <?php else: ?>
-                                    <span style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: #eef2ff; color: #4f46e5; font-weight: 800;">
+                                    <span style="display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: #f5f3ff; color: #6d28d9; font-weight: 800;">
                                         <?= htmlspecialchars(mb_strtoupper(mb_substr($user["name"], 0, 1))) ?>
                                     </span>
                                 <?php endif; ?>
                                 <?= htmlspecialchars($user["name"]) ?>
                             </a>
                         </td>
-                        <td><?= htmlspecialchars($user["email"]) ?></td>
+                        <td class="email-cell"><?= htmlspecialchars($user["email"]) ?></td>
                         <td>
                             <span class="badge <?= $user["role"] === "admin" ? "admin" : "" ?>">
                                 <?= htmlspecialchars(ucfirst($user["role"])) ?>
@@ -596,19 +687,20 @@ $users = $stmt->get_result();
                                 <?= htmlspecialchars(ucfirst($user["status"])) ?>
                             </span>
                         </td>
-                        <td><?= (int) $user["regret_count"] ?></td>
-                        <td><?= (int) $user["comment_count"] ?></td>
+                        <td class="num"><?= (int) $user["regret_count"] ?></td>
+                        <td class="num"><?= (int) $user["comment_count"] ?></td>
                         <td>
                             <?= htmlspecialchars(date(
                                 "d M Y",
                                 strtotime($user["created_at"])
                             )) ?>
                         </td>
-                        <td>
+                        <td class="actions-cell">
+                          <div class="user-actions">
                             <a
                                 href="admin_user.php?id=<?= (int) $user["user_id"] ?>"
-                                style="display: inline-block; margin-bottom: 8px; padding: 7px 14px; border: 1.5px solid #c7d2fe; border-radius: 6px; background: #ffffff; color: #4f46e5; font-weight: 600; text-decoration: none;"
-                            >Details</a><br>
+                                class="btn-details"
+                            >Details</a>
                             <?php if ((int) $user["user_id"] === $adminId): ?>
                                 <span class="muted">Protected (you)</span>
                             <?php elseif ($user["role"] === "admin"): ?>
@@ -626,7 +718,7 @@ $users = $stmt->get_result();
                                     <button type="submit" style="background: #475569;">Remove admin</button>
                                 </form>
                             <?php else: ?>
-                                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                                <div style="display: contents;">
                                 <form
                                     method="POST"
                                     <?php if ($user["status"] === "active"): ?>
@@ -674,11 +766,12 @@ $users = $stmt->get_result();
                                             value="<?= (int) $user["user_id"] ?>"
                                         >
                                         <input type="hidden" name="action" value="make_admin">
-                                        <button type="submit" style="background: #4f46e5;">Make admin</button>
+                                        <button type="submit" style="background: #6d28d9;">Make admin</button>
                                     </form>
                                 <?php endif; ?>
                                 </div>
                             <?php endif; ?>
+                          </div>
                         </td>
                     </tr>
                 <?php endwhile; ?>

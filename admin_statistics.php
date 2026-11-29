@@ -173,9 +173,9 @@ $topStories = $conn->query("
 
 // ---------- Cards ----------
 $cards = [
-    ["Total Users",    $users["total"],    "Active {$users["active"]} · Blocked {$users["blocked"]} · Admins {$users["admins"]}", "admin_users.php",    "#6366f1"],
-    ["Total Stories",  $stories["total"],  "Published {$stories["published"]} · Hidden {$stories["hidden"]}",                      "admin_stories.php",  "#0ea5e9"],
-    ["Total Comments", $comments["total"], "Hidden {$comments["hidden"]}",                                                         "admin_comments.php", "#8b5cf6"],
+    ["Total Users",    $users["total"],    "Active {$users["active"]} · Blocked {$users["blocked"]} · Admins {$users["admins"]}", "admin_users.php",    "#7c3aed"],
+    ["Total Stories",  $stories["total"],  "Published {$stories["published"]} · Hidden {$stories["hidden"]}",                      "admin_stories.php",  "#c026d3"],
+    ["Total Comments", $comments["total"], "Hidden {$comments["hidden"]}",                                                         "admin_comments.php", "#a855f7"],
     ["Helpful Votes",  $supportsTotal,     "Times people felt helped",                                                             "admin_stories.php",  "#ec4899"],
     ["Total Reports",  $reportsTotal,      "Waiting for review {$reportsPending}",                                                 "admin_reports.php",  "#f59e0b"],
 ];
@@ -375,7 +375,7 @@ $tiles = [
         }
 
         .panel-head a {
-            color: #4f46e5;
+            color: #6d28d9;
             font-size: 14px;
             font-weight: 600;
         }
@@ -394,13 +394,13 @@ $tiles = [
             height: 12px;
             overflow: hidden;
             border-radius: 20px;
-            background: #eef2ff;
+            background: #f5f3ff;
         }
 
         .bar-fill {
             height: 100%;
             border-radius: 20px;
-            background: linear-gradient(90deg, #6366f1, #38bdf8);
+            background: linear-gradient(90deg, #7c3aed, #c084fc);
             transform-origin: left;
             animation: barGrow 1s ease 0.6s backwards;
         }
@@ -441,8 +441,8 @@ $tiles = [
             animation: barRise 0.9s ease 0.6s backwards;
         }
 
-        .week-bar.stories { background: #6366f1; }
-        .week-bar.users   { background: #38bdf8; }
+        .week-bar.stories { background: #7c3aed; }
+        .week-bar.users   { background: #c084fc; }
 
         .legend {
             display: flex;
@@ -459,11 +459,11 @@ $tiles = [
             height: 10px;
             margin-right: 6px;
             border-radius: 3px;
-            background: #6366f1;
+            background: #7c3aed;
         }
 
         .legend span.users::before {
-            background: #38bdf8;
+            background: #c084fc;
         }
 
         /* Lists */
@@ -502,7 +502,7 @@ $tiles = [
         }
 
         .feed .grow a:hover {
-            color: #4f46e5;
+            color: #6d28d9;
         }
 
         .feed small {
@@ -528,7 +528,7 @@ $tiles = [
             height: 36px;
             border-radius: 50%;
             object-fit: cover;
-            background: linear-gradient(135deg, #6366f1, #38bdf8);
+            background: linear-gradient(135deg, #7c3aed, #c084fc);
             color: #ffffff;
             font-size: 14px;
             font-weight: 800;
@@ -549,7 +549,7 @@ $tiles = [
         .link-tile {
             display: block;
             padding: 18px;
-            border-left: 5px solid #6366f1;
+            border-left: 5px solid #7c3aed;
             color: inherit;
             text-decoration: none;
         }
@@ -562,7 +562,7 @@ $tiles = [
         }
 
         .link-tile .link-arrow {
-            color: #6366f1;
+            color: #7c3aed;
             transition: transform 0.25s ease;
         }
 
