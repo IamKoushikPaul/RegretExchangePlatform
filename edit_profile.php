@@ -181,25 +181,6 @@ $avatarUrl = preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $pictureFile)
     ? "uploads/avatars/" . $pictureFile
     : null;
 $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
-
-// Numbers shown in the side card
-$stmt = $conn->prepare("SELECT COUNT(*) FROM regrets WHERE user_id = ?");
-$stmt->bind_param("i", $userId);
-$stmt->execute();
-$storyCount = (int) $stmt->get_result()->fetch_row()[0];
-$stmt->close();
-
-$stmt = $conn->prepare("
-    SELECT COUNT(*)
-    FROM supports s
-    JOIN regrets r ON s.regret_id = r.regret_id
-    WHERE r.user_id = ?
-");
-$stmt->bind_param("i", $userId);
-$stmt->execute();
-$helpfulCount = (int) $stmt->get_result()->fetch_row()[0];
-$stmt->close();
-
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -208,186 +189,572 @@ $stmt->close();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Profile | Regret Exchange</title>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/inner-pages.css">
+    <link rel="stylesheet" href="css/theme.css">
+
+    <style>
+        /* ================= Edit Profile page design ================= */
+        .ep-wrap {
+            position: relative;
+            z-index: 1;
+            max-width: none;
+            margin: 34px 0 60px;
+            padding: 0 var(--page-gutter, 48px);
+        }
+
+        .ep-wrap [hidden] { display: none !important; }
+
+        .ep-top {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .ep-top .back-link { margin: 0; }
+
+        .ep-head { margin: 18px 0 26px; }
+
+        .ep-head h1 {
+            margin: 0 0 6px;
+            font-size: 36px;
+            font-weight: 800;
+            background: linear-gradient(120deg, #3b0f8c, #7c3aed 55%, #c026d3);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+        }
+
+        .ep-head p {
+            margin: 0;
+            color: #6b6785;
+            font-size: 16px;
+        }
+
+        .ep-msg {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin: 0 0 22px;
+            padding: 14px 18px;
+            border-radius: 14px;
+            border-left: 5px solid;
+            font-weight: 500;
+            box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+        }
+
+        .ep-msg.error   { background: #fff1f2; border-color: #e11d48; color: #9f1239; }
+        .ep-msg.success { background: #ecfdf5; border-color: #10b981; color: #065f46; }
+
+        .ep-layout {
+            display: grid;
+            grid-template-columns: 380px minmax(0, 1fr);
+            gap: 26px;
+            align-items: start;
+        }
+
+        .ep-card {
+            background: rgba(255, 255, 255, 0.78);
+            -webkit-backdrop-filter: blur(14px);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.95);
+            border-radius: 24px;
+            box-shadow: 0 18px 44px rgba(91, 33, 182, 0.13);
+            overflow: hidden;
+        }
+
+        /* ---------- Left card: photo ---------- */
+        .ep-side { position: sticky; top: 90px; }
+
+        .ep-cover {
+            height: 96px;
+            background: linear-gradient(120deg, #5b21b6, #7c3aed 50%, #c026d3);
+        }
+
+        .ep-side-body {
+            padding: 0 24px 26px;
+            text-align: center;
+        }
+
+        .ep-avatar {
+            position: relative;
+            width: 128px;
+            height: 128px;
+            margin: -64px auto 14px;
+            border-radius: 50%;
+            border: 5px solid #ffffff;
+            background: linear-gradient(135deg, #7c3aed, #c026d3);
+            box-shadow: 0 14px 30px rgba(124, 58, 237, 0.35);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 52px;
+            font-weight: 700;
+        }
+
+        .ep-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .ep-name {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+        }
+
+        .ep-email {
+            margin: 2px 0 14px;
+            color: #6b6785;
+            font-size: 14px;
+            overflow-wrap: anywhere;
+        }
+
+        .ep-chips {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .ep-chip {
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: #f3effe;
+            color: #5b21b6;
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+
+        .ep-photo-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .ep-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+        .ep-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 18px;
+            border: 1.5px solid transparent;
+            border-radius: 12px;
+            font: inherit;
+            font-size: 14.5px;
+            font-weight: 600;
+            line-height: 1.2;
+            text-decoration: none;
+            cursor: pointer;
+            transition: transform .2s ease, box-shadow .2s ease, background .2s ease, color .2s ease;
+        }
+
+        .ep-btn:hover { transform: translateY(-2px); }
+
+        .ep-btn.primary {
+            background: linear-gradient(135deg, #7c3aed, #a855f7);
+            color: #ffffff;
+            box-shadow: 0 10px 22px rgba(124, 58, 237, 0.32);
+        }
+
+        .ep-btn.primary:hover { box-shadow: 0 14px 28px rgba(124, 58, 237, 0.42); }
+
+        .ep-btn.soft {
+            background: #f5f3ff;
+            border-color: #ddd6fe;
+            color: #5b21b6;
+        }
+
+        .ep-btn.soft:hover { background: #ede9fe; }
+
+        .ep-btn.danger {
+            background: #fff1f2;
+            border-color: #fecdd3;
+            color: #be123c;
+        }
+
+        .ep-btn.danger:hover { background: #ffe4e6; }
+
+        /* "Remove photo" is a real checkbox so it works even without JavaScript */
+        .ep-remove input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+        .ep-remove .on { display: none; }
+        .ep-remove input:checked ~ .off { display: none; }
+        .ep-remove input:checked ~ .on { display: inline; }
+        .ep-remove input:checked ~ .on,
+        .ep-remove:has(input:checked) { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+        .ep-remove input:focus-visible ~ span { outline: 2px solid #7c3aed; outline-offset: 3px; }
+
+        .ep-photo-note {
+            min-height: 20px;
+            margin: 14px 0 0;
+            color: #6b6785;
+            font-size: 13px;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+
+        .ep-photo-note.bad { color: #be123c; font-weight: 600; }
+        .ep-photo-note.warn { color: #92400e; font-weight: 600; }
+
+        /* ---------- Right card: form ---------- */
+        .ep-main { padding: 30px 32px 32px; }
+
+        .ep-main h2 {
+            margin: 0 0 4px;
+            font-size: 22px;
+        }
+
+        .ep-sub {
+            margin: 0 0 8px;
+            color: #6b6785;
+            font-size: 14.5px;
+        }
+
+        .ep-label {
+            display: block;
+            margin: 22px 0 8px;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: #1f1b2e;
+        }
+
+        .ep-main .ep-input {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 13px 16px;
+            border: 1.5px solid #ddd6fe;
+            border-radius: 13px;
+            background: #ffffff;
+            color: #1f1b2e;
+            font: inherit;
+            font-size: 15.5px;
+            transition: border-color .2s ease, box-shadow .2s ease;
+        }
+
+        .ep-main textarea.ep-input {
+            min-height: 150px;
+            resize: vertical;
+            line-height: 1.6;
+        }
+
+        .ep-main .ep-input:focus {
+            outline: none;
+            border-color: #7c3aed;
+            background: #ffffff;
+            box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.15);
+        }
+
+        .ep-readonly {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-top: 8px;
+        }
+
+        .ep-info {
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: #f8f7fc;
+            border: 1px solid #ece8f8;
+        }
+
+        .ep-info small {
+            display: block;
+            color: #8a86a3;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+        }
+
+        .ep-info span {
+            display: block;
+            margin-top: 2px;
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .ep-divider {
+            height: 1px;
+            margin: 28px 0 4px;
+            background: linear-gradient(90deg, transparent, #e4e0f2, transparent);
+        }
+
+        .ep-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 26px;
+        }
+
+        .ep-actions .ep-btn { min-width: 150px; padding: 13px 26px; font-size: 15.5px; }
+
+        @media (max-width: 860px) {
+            .ep-layout { grid-template-columns: 1fr; }
+            .ep-side { position: static; }
+            .ep-main { padding: 24px 20px 26px; }
+            .ep-head h1 { font-size: 30px; }
+        }
+
+        @media (max-width: 480px) {
+            .ep-wrap { padding: 0 14px; }
+            .ep-actions .ep-btn { flex: 1 1 100%; }
+        }
+    </style>
 </head>
 <body>
 
-<?php require __DIR__ . "/includes/page_bg.php"; ?>
 <?php require __DIR__ . "/includes/navbar.php"; ?>
+<?php require __DIR__ . "/includes/page_bg.php"; ?>
 
-<main class="ui-page">
+<main class="ep-wrap">
 
-    <a href="dashboard.php" class="back-link">
-        <span class="back-arrow" aria-hidden="true"></span>
-        <span>Back to Dashboard</span>
-    </a>
+    <div class="ep-top">
+        <a href="dashboard.php" class="back-link no-arrow">Back to Dashboard</a>
+        <a href="profile.php" class="back-link no-arrow">View My Profile</a>
+    </div>
 
-    <section class="page-hero">
-        <span class="hero-eyebrow">Your account</span>
+    <div class="ep-head">
         <h1>Edit Profile</h1>
-        <p>Change your photo, name and bio. Other readers see these on your stories.</p>
-    </section>
+        <p>Update your photo, name and bio so people know who you are.</p>
+    </div>
 
     <?php if ($error !== ""): ?>
-        <div class="alert alert-error">
-            <div class="alert-text"><?= htmlspecialchars($error) ?></div>
-        </div>
+        <div class="ep-msg error"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
 
     <?php if ($success !== ""): ?>
-        <div class="alert alert-success">
-            <div class="alert-text">
-                <?= htmlspecialchars($success) ?>
-                <a href="profile.php">View my profile</a>
-            </div>
-        </div>
+        <div class="ep-msg success"><?= htmlspecialchars($success) ?></div>
     <?php endif; ?>
 
-    <div class="create-layout">
+    <form method="POST" action="edit_profile.php" enctype="multipart/form-data" data-validate>
+        <?= csrf_field() ?>
 
-        <section class="ui-card form-card ui-in" style="--d: 0.1s;">
-            <form
-                method="POST"
-                action="edit_profile.php"
-                enctype="multipart/form-data"
-                class="create-form"
-                data-validate
-            >
-                <?= csrf_field() ?>
+        <div class="ep-layout">
 
-                <div class="form-section">
-                    <h2 class="section-title">
-                        <span class="section-number">1</span> Profile picture
-                    </h2>
-                    <p class="section-hint">A clear photo of your face helps readers trust your story. It is optional.</p>
+            <!-- ============ Photo card ============ -->
+            <aside class="ep-card ep-side">
+                <div class="ep-cover"></div>
 
-                    <div class="photo-row">
-                        <div class="avatar-big">
-                            <img
-                                class="avatar-img"
-                                alt="Your profile picture"
-                                <?php if ($avatarUrl): ?>
-                                    src="<?= htmlspecialchars($avatarUrl) ?>"
-                                    data-original="<?= htmlspecialchars($avatarUrl) ?>"
-                                <?php else: ?>
-                                    hidden
-                                <?php endif; ?>
-                            >
-                            <span class="avatar-initial" <?= $avatarUrl ? "hidden" : "" ?>>
-                                <?= htmlspecialchars($initial) ?>
-                            </span>
-                        </div>
+                <div class="ep-side-body">
+                    <div class="ep-avatar" id="epAvatar">
+                        <img
+                            id="epImg"
+                            src="<?= $avatarUrl ? htmlspecialchars($avatarUrl) : "" ?>"
+                            data-original="<?= $avatarUrl ? htmlspecialchars($avatarUrl) : "" ?>"
+                            alt="Your profile picture"
+                            <?= $avatarUrl ? "" : "hidden" ?>
+                        >
+                        <span id="epInitial" <?= $avatarUrl ? "hidden" : "" ?>>
+                            <?= htmlspecialchars($initial) ?>
+                        </span>
+                    </div>
 
-                        <div class="photo-controls">
-                            <input
-                                type="file"
-                                id="profile_picture"
-                                name="profile_picture"
-                                accept="image/jpeg,image/png,image/webp"
-                                data-avatar-preview
-                            >
-                            <small class="photo-note">
-                                JPG, PNG or WEBP, up to 2 MB. Leave empty to keep your current picture.
-                            </small>
+                    <h2 class="ep-name"><?= htmlspecialchars($user["name"]) ?></h2>
+                    <p class="ep-email"><?= htmlspecialchars($user["email"]) ?></p>
 
-                            <?php if ($avatarUrl): ?>
-                                <label class="switch">
-                                    <input type="checkbox" name="remove_picture" value="1" data-remove-photo>
-                                    <span class="track"></span>
-                                    Remove my current picture
-                                </label>
-                            <?php endif; ?>
-                        </div>
+                    <div class="ep-chips">
+                        <span class="ep-chip"><?= htmlspecialchars(ucfirst($user["role"])) ?></span>
+                        <span class="ep-chip">
+                            Since <?= htmlspecialchars(date("M Y", strtotime($user["created_at"]))) ?>
+                        </span>
+                    </div>
+
+                    <div class="ep-photo-actions">
+                        <input
+                            class="ep-file"
+                            type="file"
+                            id="profile_picture"
+                            name="profile_picture"
+                            accept="image/jpeg,image/png,image/webp"
+                        >
+
+                        <label for="profile_picture" class="ep-btn primary">
+                            <?= $avatarUrl ? "Change photo" : "Upload photo" ?>
+                        </label>
+
+                        <?php if ($avatarUrl): ?>
+                            <label class="ep-btn danger ep-remove">
+                                <input type="checkbox" name="remove_picture" value="1" id="removePic">
+                                <span class="off">Remove photo</span>
+                                <span class="on">Undo remove</span>
+                            </label>
+                        <?php endif; ?>
+                    </div>
+
+                    <p class="ep-photo-note" id="epNote">
+                        JPG, PNG or WEBP, up to 2 MB.
+                    </p>
+                </div>
+            </aside>
+
+            <!-- ============ Details card ============ -->
+            <section class="ep-card ep-main">
+                <h2>Your details</h2>
+                <p class="ep-sub">This is what other members see next to your stories.</p>
+
+                <label class="ep-label" for="name">Full Name</label>
+                <input
+                    class="ep-input"
+                    type="text"
+                    id="name"
+                    name="name"
+                    data-counter
+                    maxlength="100"
+                    value="<?= htmlspecialchars($user["name"]) ?>"
+                    required
+                >
+
+                <label class="ep-label" for="bio">About Me (Bio)</label>
+                <textarea
+                    class="ep-input"
+                    id="bio"
+                    name="bio"
+                    data-counter
+                    maxlength="1000"
+                    placeholder="Write a little about yourself..."
+                ><?= htmlspecialchars($user["bio"] ?? "") ?></textarea>
+
+                <div class="ep-divider"></div>
+
+                <label class="ep-label">Account</label>
+                <div class="ep-readonly">
+                    <div class="ep-info">
+                        <small>Email</small>
+                        <span><?= htmlspecialchars($user["email"]) ?></span>
+                    </div>
+                    <div class="ep-info">
+                        <small>Account type</small>
+                        <span><?= htmlspecialchars(ucfirst($user["role"])) ?></span>
+                    </div>
+                    <div class="ep-info">
+                        <small>Member since</small>
+                        <span><?= htmlspecialchars(date("d M Y", strtotime($user["created_at"]))) ?></span>
                     </div>
                 </div>
 
-                <div class="form-section">
-                    <h2 class="section-title">
-                        <span class="section-number">2</span> About you
-                    </h2>
-                    <p class="section-hint">Your name and a short bio.</p>
-
-                    <label for="name">Full Name</label>
-                    <input
-                        type="text"
-                        id="name" data-counter
-                        name="name"
-                        maxlength="100"
-                        value="<?= htmlspecialchars($user["name"]) ?>"
-                        required
-                    >
-
-                    <label for="bio">About Me (Bio)</label>
-                    <textarea
-                        id="bio" data-counter
-                        name="bio"
-                        maxlength="1000"
-                        placeholder="Write a little about yourself..."
-                    ><?= htmlspecialchars($user["bio"] ?? "") ?></textarea>
+                <div class="ep-actions">
+                    <button type="submit" class="ep-btn primary">Save Changes</button>
+                    <a href="profile.php" class="ep-btn soft">Cancel</a>
                 </div>
+            </section>
 
-                <div class="submit-row">
-                    <button type="submit" class="ui-btn primary">Save Changes</button>
-                    <a href="dashboard.php" class="ui-btn outline">Cancel</a>
-                </div>
-            </form>
-        </section>
-
-        <aside class="ui-in" style="--d: 0.25s;">
-            <div class="ui-card side-card">
-                <h2>Your account</h2>
-
-                <ul class="info-list">
-                    <li>
-                        <span>Email</span>
-                        <strong><?= htmlspecialchars($user["email"]) ?></strong>
-                    </li>
-                    <li>
-                        <span>Account type</span>
-                        <strong>
-                            <span class="ui-tag"><?= htmlspecialchars(ucfirst($user["role"])) ?></span>
-                        </strong>
-                    </li>
-                    <li>
-                        <span>Member since</span>
-                        <strong>
-                            <?= htmlspecialchars(date("d M Y", strtotime($user["created_at"]))) ?>
-                        </strong>
-                    </li>
-                </ul>
-
-                <div class="mini-stats">
-                    <div>
-                        <strong><?= $storyCount ?></strong>
-                        <span>Stories</span>
-                    </div>
-                    <div>
-                        <strong><?= $helpfulCount ?></strong>
-                        <span>Helpful votes</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="ui-card side-card">
-                <h2>Quick links</h2>
-                <div style="display: grid; gap: 10px;">
-                    <a href="profile.php" class="ui-btn outline small">View My Profile</a>
-                    <a href="my_regrets.php" class="ui-btn outline small">My Regrets</a>
-                </div>
-            </div>
-        </aside>
-
-    </div>
+        </div>
+    </form>
 
 </main>
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
+    <p>&copy; 2026 Regret Exchange</p>
 </footer>
 
-<script src="js/ui.js"></script>
 <script src="js/validation.js"></script>
-<script src="js/avatar-preview.js"></script>
+<script>
+// Live photo preview: choose a photo or press "Remove photo" and the big
+// picture changes at once. The server still checks everything again.
+(function () {
+    "use strict";
+
+    var input    = document.getElementById("profile_picture");
+    var remove   = document.getElementById("removePic");
+    var image    = document.getElementById("epImg");
+    var initial  = document.getElementById("epInitial");
+    var note     = document.getElementById("epNote");
+    var original = image.getAttribute("data-original") || "";
+    var defaultNote = note.textContent.trim();
+    var objectUrl = null;
+    var TYPES = ["image/jpeg", "image/png", "image/webp"];
+    var MAX = 2 * 1024 * 1024;
+
+    function show(src) {
+        if (src) {
+            image.src = src;
+            image.hidden = false;
+            initial.hidden = true;
+        } else {
+            image.removeAttribute("src");
+            image.hidden = true;
+            initial.hidden = false;
+        }
+    }
+
+    function say(text, kind) {
+        note.textContent = text;
+        note.className = "ep-photo-note" + (kind ? " " + kind : "");
+    }
+
+    function freeUrl() {
+        if (objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+            objectUrl = null;
+        }
+    }
+
+    function currentOriginal() {
+        return remove && remove.checked ? "" : original;
+    }
+
+    input.addEventListener("change", function () {
+        var file = input.files && input.files[0];
+
+        freeUrl();
+
+        if (!file) {
+            show(currentOriginal());
+            say(defaultNote, "");
+            return;
+        }
+
+        if (TYPES.indexOf(file.type) === -1) {
+            input.value = "";
+            show(currentOriginal());
+            say("Please choose a JPG, PNG or WEBP image.", "bad");
+            return;
+        }
+
+        if (file.size > MAX) {
+            input.value = "";
+            show(currentOriginal());
+            say("This photo is too big. The limit is 2 MB.", "bad");
+            return;
+        }
+
+        objectUrl = URL.createObjectURL(file);
+        show(objectUrl);
+        say(file.name + " (" + Math.round(file.size / 1024) + " KB). Press Save Changes to keep it.", "");
+
+        // A new photo replaces the old one, so "remove" is not needed
+        if (remove) {
+            remove.checked = false;
+        }
+    });
+
+    if (remove) {
+        remove.addEventListener("change", function () {
+            if (remove.checked) {
+                input.value = "";
+                freeUrl();
+                show("");
+                say("Your photo will be removed when you press Save Changes.", "warn");
+            } else {
+                show(original);
+                say(defaultNote, "");
+            }
+        });
+    }
+})();
+</script>
 </body>
 </html>
 <?php

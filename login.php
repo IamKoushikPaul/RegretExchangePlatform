@@ -155,7 +155,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
         .forgot-link a {
-            color: #4f46e5;
+            color: #6d28d9;
         }
 
         .success {
@@ -198,7 +198,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
         .password-wrap .toggle-password:hover {
-            color: #4f46e5 !important;
+            color: #6d28d9 !important;
         }
 
         .toggle-password svg {

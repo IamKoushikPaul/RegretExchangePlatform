@@ -188,15 +188,15 @@ function notification_type(string $message): array
         }
 
         .notify-tabs a:hover {
-            border-color: #6366f1;
-            color: #4f46e5;
+            border-color: #7c3aed;
+            color: #6d28d9;
         }
 
         .notify-tabs a.active {
             border-color: transparent;
-            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            background: linear-gradient(135deg, #7c3aed, #a855f7);
             color: #ffffff;
-            box-shadow: 0 6px 14px rgba(99, 102, 241, 0.3);
+            box-shadow: 0 6px 14px rgba(124, 58, 237, 0.3);
         }
 
         .notify-tabs .count {
@@ -235,8 +235,8 @@ function notification_type(string $message): array
         }
 
         .notice.unread {
-            border-left-color: #6366f1;
-            background: linear-gradient(90deg, #eef2ff, #ffffff 60%);
+            border-left-color: #7c3aed;
+            background: linear-gradient(90deg, #f5f3ff, #ffffff 60%);
         }
 
         .notice-dot {
@@ -249,13 +249,13 @@ function notification_type(string $message): array
         }
 
         .notice.unread .notice-dot {
-            background: #6366f1;
+            background: #7c3aed;
             animation: dotPulse 2s ease-in-out infinite;
         }
 
         @keyframes dotPulse {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.5); }
-            50%      { box-shadow: 0 0 0 7px rgba(99, 102, 241, 0); }
+            0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.5); }
+            50%      { box-shadow: 0 0 0 7px rgba(124, 58, 237, 0); }
         }
 
         .notice-body {

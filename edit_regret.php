@@ -24,8 +24,7 @@ $regretId = (int) $_GET["id"];
 
 // Load the regret, but only if it belongs to this user
 $stmt = $conn->prepare("
-    SELECT category_id, title, what_happened, my_regret, lesson, advice,
-           status, created_at
+    SELECT category_id, title, what_happened, my_regret, lesson, advice
     FROM regrets
     WHERE regret_id = ? AND user_id = ?
 ");
@@ -128,20 +127,6 @@ $categories = $conn->query("
     FROM categories
     ORDER BY category_name ASC
 ");
-
-// Numbers shown in the side card
-$stmt = $conn->prepare("SELECT COUNT(*) FROM supports WHERE regret_id = ?");
-$stmt->bind_param("i", $regretId);
-$stmt->execute();
-$helpfulCount = (int) $stmt->get_result()->fetch_row()[0];
-$stmt->close();
-
-$stmt = $conn->prepare("SELECT COUNT(*) FROM comments WHERE regret_id = ? AND status = 'visible'");
-$stmt->bind_param("i", $regretId);
-$stmt->execute();
-$commentCount = (int) $stmt->get_result()->fetch_row()[0];
-$stmt->close();
-
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -150,194 +135,140 @@ $stmt->close();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Regret | Regret Exchange</title>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/inner-pages.css">
+    <link rel="stylesheet" href="css/theme.css">
+
+    <style>
+        .create-container {
+            max-width: 760px;
+            margin: 40px auto;
+            padding: 30px;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        .create-container label {
+            display: block;
+            font-weight: 600;
+            margin: 18px 0 8px;
+        }
+
+        .create-container input,
+        .create-container select,
+        .create-container textarea {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            box-sizing: border-box;
+            font: inherit;
+        }
+
+        .create-container textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-top: 22px;
+        }
+
+        .form-actions button {
+            border: none;
+            cursor: pointer;
+        }
+
+        .form-message {
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 6px;
+            background: #fee2e2;
+            color: #991b1b;
+        }
+    </style>
 </head>
 <body>
-
 <?php require __DIR__ . "/includes/page_bg.php"; ?>
-<?php require __DIR__ . "/includes/navbar.php"; ?>
 
-<main class="ui-page">
-
-    <a href="my_regrets.php" class="back-link">
-        <span class="back-arrow" aria-hidden="true"></span>
-        <span>Back to My Regrets</span>
+<header class="navbar">
+    <a class="logo" href="index.php">
+        Regret<span>Exchange</span>
     </a>
 
-    <section class="page-hero">
-        <span class="hero-eyebrow">Update your story</span>
-        <h1>Edit Your Regret</h1>
-        <p>Fix a mistake, add more detail or make your lesson clearer.</p>
-    </section>
+    <nav>
+        <a href="index.php">Home</a>
+        <a href="categories.php">Categories</a>
+        <a href="dashboard.php">Dashboard</a>
+        <a href="logout.php">Logout</a>
+    </nav>
+</header>
+
+<main class="create-container">
+    <a href="my_regrets.php" class="back-link no-arrow">
+        <span>Back to My Regrets</span>
+    </a>
+    <h1>Edit Your Regret</h1>
 
     <?php if ($error !== ""): ?>
-        <div class="alert alert-error">
-            <div class="alert-text"><?= htmlspecialchars($error) ?></div>
-        </div>
+        <div class="form-message"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
 
-    <div class="create-layout">
+    <form method="POST" action="edit_regret.php?id=<?= $regretId ?>" data-validate>
+        <?= csrf_field() ?>
 
-        <section class="ui-card form-card ui-in" style="--d: 0.1s;">
-            <form
-                method="POST"
-                action="edit_regret.php?id=<?= $regretId ?>"
-                class="create-form"
-                data-validate
-            >
-                <?= csrf_field() ?>
-
-                <div class="form-section">
-                    <h2 class="section-title">
-                        <span class="section-number">1</span> The basics
-                    </h2>
-                    <p class="section-hint">The topic and the title of your story.</p>
-
-                    <label for="category_id">Category</label>
-                    <select id="category_id" name="category_id" required>
-                        <option value="">Select a category</option>
-                        <?php while ($category = $categories->fetch_assoc()): ?>
-                            <option
-                                value="<?= (int) $category["category_id"] ?>"
-                                <?= $categoryId === (string) $category["category_id"] ? "selected" : "" ?>
-                            >
-                                <?= htmlspecialchars($category["category_name"]) ?>
-                            </option>
-                        <?php endwhile; ?>
-                    </select>
-
-                    <label for="title">Regret Title</label>
-                    <input
-                        type="text"
-                        id="title" data-counter
-                        name="title"
-                        maxlength="200"
-                        value="<?= htmlspecialchars($title) ?>"
-                        required
-                    >
-                </div>
-
-                <div class="form-section">
-                    <h2 class="section-title">
-                        <span class="section-number">2</span> Your story
-                    </h2>
-                    <p class="section-hint">What happened and how you feel about it.</p>
-
-                    <label for="what_happened">What Happened?</label>
-                    <textarea
-                        id="what_happened" maxlength="3000" data-counter
-                        name="what_happened"
-                        required
-                    ><?= htmlspecialchars($whatHappened) ?></textarea>
-
-                    <label for="my_regret">My Regret</label>
-                    <textarea
-                        id="my_regret" maxlength="3000" data-counter
-                        name="my_regret"
-                        required
-                    ><?= htmlspecialchars($myRegret) ?></textarea>
-                </div>
-
-                <div class="form-section">
-                    <h2 class="section-title">
-                        <span class="section-number">3</span> The lesson
-                    </h2>
-                    <p class="section-hint">The part that helps other people the most.</p>
-
-                    <label for="lesson">What I Learned</label>
-                    <textarea
-                        id="lesson" maxlength="3000" data-counter
-                        name="lesson"
-                        required
-                    ><?= htmlspecialchars($lesson) ?></textarea>
-
-                    <label for="advice">Advice for Others</label>
-                    <textarea
-                        id="advice" maxlength="3000" data-counter
-                        name="advice"
-                        required
-                    ><?= htmlspecialchars($advice) ?></textarea>
-                </div>
-
-                <div class="submit-row">
-                    <button type="submit" class="ui-btn primary">Save Changes</button>
-                    <a href="my_regrets.php" class="ui-btn outline">Cancel</a>
-                </div>
-            </form>
-        </section>
-
-        <aside class="ui-in" style="--d: 0.25s;">
-            <div class="ui-card side-card">
-                <h2>About this story</h2>
-
-                <ul class="info-list">
-                    <li>
-                        <span>Status</span>
-                        <strong>
-                            <span class="ui-tag <?= $regret["status"] === "published" ? "green" : "red" ?>">
-                                <?= htmlspecialchars(ucfirst($regret["status"])) ?>
-                            </span>
-                        </strong>
-                    </li>
-                    <li>
-                        <span>Created</span>
-                        <strong>
-                            <?= htmlspecialchars(date("d M Y", strtotime($regret["created_at"]))) ?>
-                        </strong>
-                    </li>
-                </ul>
-
-                <div class="mini-stats">
-                    <div>
-                        <strong><?= $helpfulCount ?></strong>
-                        <span>Helpful votes</span>
-                    </div>
-                    <div>
-                        <strong><?= $commentCount ?></strong>
-                        <span>Comments</span>
-                    </div>
-                </div>
-
-                <?php if ($regret["status"] === "hidden"): ?>
-                    <p style="margin: 16px 0 0; color: #92400e; font-size: 14px;">
-                        An admin has hidden this story, so other readers cannot see it.
-                    </p>
-                <?php else: ?>
-                    <a
-                        href="regret.php?id=<?= $regretId ?>"
-                        class="ui-btn outline small"
-                        style="display: block; margin-top: 16px; text-align: center;"
-                    >View story</a>
-                <?php endif; ?>
-            </div>
-
-            <div class="ui-card side-card" style="border: 1px solid #fecaca;">
-                <h2>Delete story</h2>
-                <p style="margin: 0 0 14px; color: #64748b; font-size: 14px;">
-                    This removes the story, its comments and helpful votes for good.
-                </p>
-
-                <form
-                    method="POST"
-                    action="delete_regret.php"
-                    onsubmit="return confirm('Delete this story permanently? Its comments and helpful votes will also be deleted.');"
+        <label for="category_id">Category</label>
+        <select id="category_id" name="category_id" required>
+            <option value="">Select a category</option>
+            <?php while ($category = $categories->fetch_assoc()): ?>
+                <option
+                    value="<?= (int) $category["category_id"] ?>"
+                    <?= $categoryId === (string) $category["category_id"]
+                        ? "selected" : "" ?>
                 >
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="regret_id" value="<?= $regretId ?>">
-                    <button type="submit" class="ui-btn danger small">Delete this story</button>
-                </form>
-            </div>
-        </aside>
+                    <?= htmlspecialchars($category["category_name"]) ?>
+                </option>
+            <?php endwhile; ?>
+        </select>
 
-    </div>
+        <label for="title">Regret Title</label>
+        <input
+            type="text"
+            id="title" data-counter
+            name="title"
+            maxlength="200"
+            value="<?= htmlspecialchars($title) ?>"
+            required
+        >
 
+        <label for="what_happened">What Happened?</label>
+        <textarea id="what_happened" maxlength="3000" data-counter name="what_happened" required><?= htmlspecialchars($whatHappened) ?></textarea>
+
+        <label for="my_regret">My Regret</label>
+        <textarea id="my_regret" maxlength="3000" data-counter name="my_regret" required><?= htmlspecialchars($myRegret) ?></textarea>
+
+        <label for="lesson">What I Learned</label>
+        <textarea id="lesson" maxlength="3000" data-counter name="lesson" required><?= htmlspecialchars($lesson) ?></textarea>
+
+        <label for="advice">Advice for Others</label>
+        <textarea id="advice" maxlength="3000" data-counter name="advice" required><?= htmlspecialchars($advice) ?></textarea>
+
+        <div class="form-actions">
+            <button type="submit" class="button primary">Save Changes</button>
+            <a href="my_regrets.php">Cancel</a>
+        </div>
+    </form>
 </main>
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
+    <p>&copy; 2026 Regret Exchange</p>
 </footer>
 
-<script src="js/ui.js"></script>
 <script src="js/validation.js"></script>
 </body>
 </html>

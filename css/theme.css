@@ -1,0 +1,1793 @@
+/* =========================================================
+   MODERN PURPLE / LAVENDER THEME
+   A design-only layer. It is loaded after the other stylesheets,
+   so it changes how things look without touching any PHP logic.
+   Change the colours in :root to re-colour the whole site.
+   ========================================================= */
+
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap");
+
+/* ---------- 1. Colours, shadows, radius ---------- */
+:root {
+    --primary: #7c3aed;
+    --primary-dark: #5b21b6;
+    --primary-deep: #3b0f8c;
+    --primary-light: #a78bfa;
+    --lavender: #ede9fe;
+    --lavender-soft: #f5f3ff;
+    --accent: #c026d3;
+
+    --page-bg: #f8f7fc;
+    --ink: #1f1b2e;
+    --ink-soft: #6b6785;
+    --line: #e4e0f2;
+
+    --radius: 16px;
+    --radius-pill: 999px;
+    --shadow-sm: 0 2px 10px rgba(124, 58, 237, 0.08);
+    --shadow-md: 0 12px 28px rgba(124, 58, 237, 0.16);
+    --shadow-lg: 0 20px 44px rgba(91, 33, 182, 0.24);
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ---------- 2. Typography and spacing ---------- */
+body {
+    font-family: "Poppins", "Hind Siliguri", "Segoe UI", Arial, sans-serif;
+    background: var(--page-bg);
+    color: var(--ink);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4 {
+    color: var(--ink);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+}
+
+p {
+    line-height: 1.75;
+}
+
+input, textarea, select, button {
+    font-family: inherit;
+}
+
+::selection {
+    background: var(--primary-light);
+    color: #ffffff;
+}
+
+/* Soft lavender page background used by the inner pages */
+.site-bg {
+    background: linear-gradient(120deg, #f8f7fc, #f5f3ff, #faf5ff, #f3efff, #f8f7fc);
+    background-size: 300% 300%;
+}
+
+/* ---------- 3. Top bar ---------- */
+.navbar {
+    background: rgba(255, 255, 255, 0.92);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+}
+
+.navbar .logo span,
+.logo span {
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.navbar nav a:not(.nav-button) {
+    position: relative;
+    transition: color 0.25s var(--ease);
+}
+
+.navbar nav a:not(.nav-button):hover,
+.navbar nav a.active:not(.nav-button) {
+    color: var(--primary);
+}
+
+.nav-button {
+    border-radius: var(--radius-pill);
+    border: 1.5px solid var(--primary);
+    color: var(--primary);
+    transition: all 0.25s var(--ease);
+}
+
+.nav-button:hover {
+    background: var(--lavender-soft);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
+}
+
+.nav-button.register,
+.navbar nav a.nav-button.register {
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(124, 58, 237, 0.3);
+}
+
+.nav-button.register:hover,
+.navbar nav a.nav-button.register:hover {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    box-shadow: 0 10px 22px rgba(124, 58, 237, 0.42);
+}
+
+.nav-dropdown-menu {
+    border-radius: 14px;
+    box-shadow: var(--shadow-md);
+}
+
+/* ---------- 4. Page banner ---------- */
+.page-hero {
+    border-radius: 24px;
+    background: linear-gradient(120deg, #5b21b6, #7c3aed, #a855f7, #5b21b6);
+    background-size: 300% 300%;
+    box-shadow: var(--shadow-lg);
+}
+
+/* ---------- 5. Buttons ---------- */
+.ui-btn,
+.button {
+    border-radius: var(--radius-pill);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease),
+                background 0.25s var(--ease), color 0.25s var(--ease),
+                filter 0.25s var(--ease);
+}
+
+.ui-btn:hover,
+.button:hover {
+    transform: translateY(-3px);
+}
+
+.ui-btn:active,
+.button:active {
+    transform: translateY(0) scale(0.97);
+}
+
+.ui-btn.primary,
+.button.primary {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #ffffff;
+    box-shadow: 0 8px 20px rgba(124, 58, 237, 0.32);
+}
+
+.ui-btn.primary:hover,
+.button.primary:hover {
+    box-shadow: 0 14px 28px rgba(124, 58, 237, 0.46);
+    filter: brightness(1.07);
+}
+
+.ui-btn.outline {
+    border-color: var(--primary-light);
+    background: #ffffff;
+    color: var(--primary-dark);
+}
+
+.ui-btn.outline:hover {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 10px 22px rgba(124, 58, 237, 0.3);
+}
+
+.ui-btn.light {
+    color: var(--primary-dark);
+}
+
+.button.secondary {
+    border-color: var(--line);
+    background: #ffffff;
+    color: var(--primary-dark);
+}
+
+.button.secondary:hover {
+    border-color: var(--primary-light);
+    background: var(--lavender-soft);
+}
+
+.ui-btn.danger,
+.danger-button {
+    border-radius: var(--radius-pill);
+}
+
+/* Small icon-style round buttons (password eye, close, etc.) */
+.toggle-password,
+.alert-close {
+    transition: background 0.2s var(--ease), color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+
+.toggle-password:hover,
+.alert-close:hover {
+    color: var(--primary);
+    transform: scale(1.1);
+}
+
+/* ---------- 6. Cards ---------- */
+.ui-card,
+.stat-tile,
+.link-tile,
+.category-card,
+.regret-card,
+.my-regret-card,
+.person-card,
+.tips-card {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease),
+                border-color 0.3s var(--ease);
+}
+
+/* Coloured line that grows across the top on hover */
+.stat-tile::before,
+.category-card::before,
+.regret-card::before,
+.my-regret-card::before,
+.person-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: linear-gradient(90deg, var(--primary), var(--accent));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.4s var(--ease);
+    pointer-events: none;
+}
+
+.stat-tile:hover::before,
+.category-card:hover::before,
+.regret-card:hover::before,
+.my-regret-card:hover::before,
+.person-card:hover::before {
+    transform: scaleX(1);
+}
+
+.ui-card.hover:hover,
+.stat-tile:hover,
+.link-tile:hover,
+.category-card:hover,
+.regret-card:hover,
+.my-regret-card:hover,
+.person-card:hover {
+    transform: translateY(-8px);
+    border-color: var(--primary-light);
+    box-shadow: var(--shadow-md);
+}
+
+.stat-tile h2 {
+    color: var(--primary-dark);
+    font-weight: 700;
+}
+
+.link-tile {
+    border-left: 5px solid var(--primary);
+}
+
+.link-tile.admin {
+    border-left-color: var(--primary-deep);
+}
+
+.category-card h3,
+.regret-card h3 {
+    color: var(--ink);
+}
+
+.category-label,
+.ui-tag {
+    background: var(--lavender);
+    color: var(--primary-dark);
+}
+
+.ui-tag.green { background: #d1fae5; color: #047857; }
+.ui-tag.red   { background: #fee2e2; color: #b91c1c; }
+.ui-tag.amber { background: #fef3c7; color: #b45309; }
+.ui-tag.grey  { background: #f1eefb; color: #5b5675; }
+
+/* ---------- 7. Forms ---------- */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+select,
+textarea {
+    border-color: var(--line);
+    transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease),
+                background 0.25s var(--ease);
+}
+
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input[type="number"]:focus,
+input[type="search"]:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.16);
+}
+
+/* ---------- 8. Admin area ---------- */
+.admin-content {
+    background: transparent;
+}
+
+.admin-content h1::before,
+.admin-content > h1::before {
+    background: linear-gradient(180deg, var(--primary), var(--accent));
+}
+
+.admin-table-wrap,
+.table-wrap {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+}
+
+.admin-table th {
+    background: linear-gradient(180deg, #faf9ff, var(--lavender-soft));
+    color: var(--primary-dark);
+}
+
+.admin-table tbody tr:hover {
+    background: var(--lavender-soft);
+}
+
+.admin-tabs a:hover,
+.admin-tabs a.active {
+    border-color: var(--primary);
+}
+
+.admin-tabs a.active {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    box-shadow: 0 6px 14px rgba(124, 58, 237, 0.28);
+}
+
+.admin-menu a {
+    transition: background 0.25s var(--ease), color 0.25s var(--ease),
+                padding-left 0.25s var(--ease), transform 0.25s var(--ease);
+}
+
+/* ---------- 9. Scroll bar ---------- */
+html {
+    scrollbar-color: var(--primary-light) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+    border-radius: 10px;
+    background: var(--primary-light);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--primary);
+}
+
+/* ---------- 10. Phones and tablets ---------- */
+@media (max-width: 900px) {
+    .page-hero {
+        padding: 30px 24px;
+        border-radius: 20px;
+    }
+
+    .page-hero h1 {
+        font-size: 28px;
+    }
+
+    .admin-sidebar {
+        box-shadow: 0 8px 24px rgba(91, 33, 182, 0.2);
+    }
+
+    .admin-menu a.active {
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    }
+}
+
+@media (max-width: 600px) {
+    body {
+        font-size: 14.5px;
+    }
+
+    .ui-page {
+        padding: 0 14px;
+        margin-top: 18px;
+    }
+
+    .page-hero {
+        padding: 26px 20px;
+    }
+
+    .page-hero h1 {
+        font-size: 24px;
+    }
+
+    .page-hero-actions .ui-btn {
+        flex: 1 1 auto;
+        text-align: center;
+    }
+
+    .ui-card {
+        padding: 18px;
+    }
+
+    .stat-tile:hover,
+    .link-tile:hover,
+    .category-card:hover,
+    .regret-card:hover {
+        transform: translateY(-4px);
+    }
+
+    .admin-table-wrap,
+    .table-wrap {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+/* ---------- 11. Respect "reduce motion" ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .ui-btn,
+    .button,
+    .nav-button,
+    .ui-card,
+    .stat-tile,
+    .link-tile,
+    .category-card,
+    .regret-card,
+    .my-regret-card,
+    .person-card,
+    .admin-menu a {
+        transition: none;
+    }
+
+    .ui-btn:hover,
+    .button:hover,
+    .ui-card.hover:hover,
+    .stat-tile:hover,
+    .link-tile:hover,
+    .category-card:hover,
+    .regret-card:hover {
+        transform: none;
+    }
+}
+
+
+/* =========================================================
+   12. GLASSMORPHISM
+   Frosted, see-through surfaces over a soft coloured background.
+   Remove this whole section to go back to the plain purple look.
+   ========================================================= */
+:root {
+    --glass-bg: rgba(255, 255, 255, 0.42);
+    --glass-bg-strong: rgba(255, 255, 255, 0.64);
+    --glass-border: rgba(255, 255, 255, 0.72);
+    --glass-blur: blur(18px) saturate(170%);
+    --glass-shadow: 0 8px 32px rgba(91, 33, 182, 0.14),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --glass-shadow-hover: 0 16px 44px rgba(91, 33, 182, 0.24),
+                          inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* Richer colour behind the glass, so the blur is visible */
+.site-bg {
+    background: linear-gradient(135deg, #ede9fe 0%, #e9d5ff 35%, #fbcfe8 70%, #ddd6fe 100%);
+    background-size: 300% 300%;
+}
+
+.site-bg .blob {
+    opacity: 0.85;
+}
+
+.site-bg .b1 { background: rgba(124, 58, 237, 0.55); }
+.site-bg .b2 { background: rgba(236, 72, 153, 0.38); }
+.site-bg .b3 { background: rgba(99, 102, 241, 0.42); }
+
+/* ---------- Glass surfaces ---------- */
+.ui-card,
+.stat-tile,
+.link-tile,
+.category-card,
+.regret-card,
+.my-regret-card,
+.person-card,
+.tips-card,
+.login-container,
+.admin-table-wrap,
+.table-wrap {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+}
+
+.ui-card.hover:hover,
+.stat-tile:hover,
+.link-tile:hover,
+.category-card:hover,
+.regret-card:hover,
+.my-regret-card:hover,
+.person-card:hover {
+    background: var(--glass-bg-strong);
+    border-color: #ffffff;
+    box-shadow: var(--glass-shadow-hover);
+}
+
+/* The login / register card is the main glass panel */
+.login-container {
+    background: rgba(255, 255, 255, 0.55);
+    border-radius: 24px;
+    box-shadow: 0 24px 60px rgba(76, 29, 149, 0.22),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* ---------- Top bar and menu ---------- */
+.navbar {
+    background: rgba(255, 255, 255, 0.5);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow: 0 8px 28px rgba(91, 33, 182, 0.1);
+}
+
+.nav-dropdown-menu {
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--glass-border);
+}
+
+/* ---------- Banner: glass over a purple glow ---------- */
+.page-hero {
+    background: linear-gradient(135deg, rgba(91, 33, 182, 0.88), rgba(124, 58, 237, 0.8), rgba(192, 38, 211, 0.7));
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 20px 50px rgba(91, 33, 182, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* ---------- Buttons ---------- */
+.ui-btn.outline,
+.button.secondary,
+.admin-tabs a {
+    background: rgba(255, 255, 255, 0.5);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.ui-btn.primary,
+.button.primary {
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 10px 26px rgba(124, 58, 237, 0.36),
+                inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.nav-button {
+    background: rgba(255, 255, 255, 0.45);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+/* ---------- Form fields ---------- */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+select,
+textarea {
+    background-color: rgba(255, 255, 255, 0.55);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 3px rgba(91, 33, 182, 0.08);
+}
+
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input[type="number"]:focus,
+input[type="search"]:focus,
+select:focus,
+textarea:focus {
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
+/* ---------- Tables ---------- */
+.admin-table th {
+    background: rgba(245, 243, 255, 0.6);
+}
+
+.admin-table td {
+    border-color: rgba(228, 224, 242, 0.7);
+}
+
+.admin-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.55);
+}
+
+/* ---------- Admin sidebar: gradient with glass links ---------- */
+.admin-menu a:hover {
+    background: rgba(255, 255, 255, 0.2);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+
+.admin-menu a.active {
+    background: rgba(255, 255, 255, 0.88);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+/* ---------- Light phones: lighter blur is faster ---------- */
+@media (max-width: 600px) {
+    .ui-card,
+    .stat-tile,
+    .link-tile,
+    .category-card,
+    .regret-card,
+    .my-regret-card,
+    .person-card,
+    .tips-card,
+    .login-container,
+    .admin-table-wrap,
+    .table-wrap {
+        -webkit-backdrop-filter: blur(12px) saturate(150%);
+        backdrop-filter: blur(12px) saturate(150%);
+    }
+}
+
+/* ---------- Old browsers without blur: use solid white ---------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .ui-card,
+    .stat-tile,
+    .link-tile,
+    .category-card,
+    .regret-card,
+    .my-regret-card,
+    .person-card,
+    .tips-card,
+    .login-container,
+    .admin-table-wrap,
+    .table-wrap,
+    .navbar,
+    .nav-dropdown-menu {
+        background: rgba(255, 255, 255, 0.95);
+    }
+}
+
+/* ---------- Login / register: colour behind the glass card ---------- */
+.auth-page {
+    background:
+        radial-gradient(circle at 82% 14%, rgba(124, 58, 237, 0.55), transparent 38%),
+        radial-gradient(circle at 70% 88%, rgba(236, 72, 153, 0.42), transparent 40%),
+        radial-gradient(circle at 96% 55%, rgba(99, 102, 241, 0.4), transparent 35%),
+        #ede9fe;
+}
+
+.register-container {
+    background: rgba(255, 255, 255, 0.55);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    border-radius: 24px;
+    box-shadow: 0 24px 60px rgba(76, 29, 149, 0.22),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Tables sit on glass too */
+.admin-table {
+    background: rgba(255, 255, 255, 0.35);
+}
+
+/* Make the glass win over the older auth card rule */
+.auth-page > .login-container,
+.auth-page > .register-container {
+    background: rgba(255, 255, 255, 0.46);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+}
+
+
+/* =========================================================
+   13. LOGIN ICON FIX
+   The small icons inside the email / password / name fields are
+   locked to 20px so they can never grow, whatever else changes.
+   ========================================================= */
+.auth-page input[type="email"],
+.auth-page input[name="email"],
+.auth-page .password-wrap input,
+.auth-page input[name="name"] {
+    background-repeat: no-repeat !important;
+    background-size: 20px 20px !important;
+    background-position: 14px center !important;
+}
+
+.auth-page .password-wrap .toggle-password svg,
+.toggle-password .icon-eye,
+.toggle-password .icon-eye-off {
+    width: 20px;
+    height: 20px;
+    max-width: 20px;
+    max-height: 20px;
+    flex: none;
+}
+
+
+/* =========================================================
+   14. ACCOUNT PAGES
+   My Profile, Edit Profile, My Regrets, Edit Regret, Share Regret
+   ========================================================= */
+
+/* ---------- Glass panel ---------- */
+body .profile-container,
+body .create-container {
+    position: relative;
+    max-width: 720px;
+    margin: 44px auto 56px;
+    padding: 40px 40px 36px;
+    background: rgba(255, 255, 255, 0.5);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 28px;
+    box-shadow: 0 24px 60px rgba(76, 29, 149, 0.16),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    overflow: hidden;
+    animation: fadeUpIn 0.6s var(--ease) both;
+}
+
+/* Coloured strip along the top edge */
+body .profile-container::before,
+body .create-container::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+    background: linear-gradient(90deg, #7c3aed, #c026d3, #ec4899);
+}
+
+body .create-container {
+    max-width: 780px;
+}
+
+@keyframes fadeUpIn {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Headings ---------- */
+body .profile-container h1,
+body .create-container h1,
+body .my-regrets h1 {
+    margin: 0 0 8px;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #3b0f8c, #7c3aed 60%, #c026d3);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+body .profile-intro {
+    margin: 0 0 26px;
+    color: var(--ink-soft);
+    font-size: 15px;
+}
+
+/* ---------- Account facts as small glass tiles ---------- */
+body .profile-info {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 28px;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+}
+
+body .profile-info p {
+    margin: 0;
+    padding: 14px 16px;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 16px;
+    box-shadow: 0 4px 14px rgba(124, 58, 237, 0.08);
+    font-weight: 600;
+    color: var(--ink);
+    transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+
+body .profile-info p:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 22px rgba(124, 58, 237, 0.16);
+}
+
+body .profile-info strong {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+}
+
+/* ---------- Labels and fields ---------- */
+body .profile-container label,
+body .create-container label {
+    display: block;
+    margin: 20px 0 8px;
+    color: var(--primary-dark);
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+body .profile-container input[type="text"],
+body .profile-container input[type="file"],
+body .profile-container textarea,
+body .create-container input,
+body .create-container select,
+body .create-container textarea {
+    padding: 13px 16px;
+    background-color: rgba(255, 255, 255, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 14px;
+    box-shadow: inset 0 1px 3px rgba(91, 33, 182, 0.1),
+                0 0 0 1px rgba(196, 181, 253, 0.55);
+    color: var(--ink);
+    transition: box-shadow 0.25s var(--ease), background 0.25s var(--ease);
+}
+
+body .profile-container input:focus,
+body .profile-container textarea:focus,
+body .create-container input:focus,
+body .create-container select:focus,
+body .create-container textarea:focus {
+    background-color: rgba(255, 255, 255, 0.92);
+    outline: none;
+    box-shadow: 0 0 0 2px var(--primary),
+                0 0 0 6px rgba(124, 58, 237, 0.16);
+}
+
+body .profile-container textarea,
+body .create-container textarea {
+    min-height: 120px;
+    line-height: 1.7;
+}
+
+/* File picker button */
+body .profile-container input[type="file"] {
+    padding: 8px;
+    font-size: 14px;
+    color: var(--ink-soft);
+}
+
+body .profile-container input[type="file"]::file-selector-button {
+    margin-right: 12px;
+    padding: 9px 18px;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #ffffff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter 0.2s var(--ease);
+}
+
+body .profile-container input[type="file"]::file-selector-button:hover {
+    filter: brightness(1.12);
+}
+
+/* Profile picture with a gradient ring */
+body .picture-row {
+    gap: 22px;
+}
+
+body .avatar {
+    border: 4px solid #ffffff;
+    box-shadow: 0 0 0 3px #c4b5fd,
+                0 12px 28px rgba(124, 58, 237, 0.3);
+}
+
+body .avatar-placeholder {
+    background: linear-gradient(135deg, #7c3aed, #c026d3);
+}
+
+body .field-hint,
+body .field-counter {
+    color: #8b87a6;
+    font-size: 12.5px;
+}
+
+body .field-counter {
+    display: block;
+    margin-top: 6px;
+    text-align: right;
+}
+
+body .field-counter.warn {
+    color: #be185d;
+    font-weight: 700;
+}
+
+/* ---------- Buttons on these pages ---------- */
+body .profile-container button.button,
+body .create-container button.button {
+    min-width: 160px;
+    padding: 13px 30px;
+    font-size: 15px;
+}
+
+body .form-actions {
+    gap: 16px;
+    margin-top: 30px;
+}
+
+body .form-actions a {
+    padding: 12px 24px;
+    background: rgba(255, 255, 255, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 999px;
+    box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.6);
+    color: var(--primary-dark);
+    font-weight: 600;
+    transition: all 0.25s var(--ease);
+}
+
+body .form-actions a:hover {
+    background: var(--lavender);
+    transform: translateY(-2px);
+}
+
+/* Back link becomes a glass pill with an arrow */
+body .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 18px;
+    padding: 6px 18px 6px 6px;
+    background: rgba(255, 255, 255, 0.6);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 999px;
+    box-shadow: 0 4px 14px rgba(124, 58, 237, 0.12);
+    color: var(--primary-dark);
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.25s var(--ease);
+}
+
+body .back-link:hover {
+    background: #ffffff;
+    transform: translateX(-3px);
+    box-shadow: 0 8px 20px rgba(124, 58, 237, 0.22);
+}
+
+/* ---------- Messages ---------- */
+body .profile-message,
+body .form-message,
+body .flash {
+    margin: 0 0 22px;
+    padding: 14px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-left-width: 5px;
+    border-radius: 14px;
+    font-weight: 600;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+body .profile-error,
+body .form-message {
+    border-left-color: #e11d48;
+    background: rgba(255, 228, 230, 0.8);
+    color: #9f1239;
+}
+
+body .profile-success,
+body .flash {
+    border-left-color: #059669;
+    background: rgba(209, 250, 229, 0.8);
+    color: #065f46;
+}
+
+/* ---------- My Regrets ---------- */
+body .my-regrets {
+    max-width: 920px;
+    margin: 40px auto 56px;
+    padding: 0 20px;
+}
+
+body .my-regrets-header {
+    margin-bottom: 26px;
+    padding: 22px 26px;
+    background: rgba(255, 255, 255, 0.5);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 22px;
+    box-shadow: var(--glass-shadow);
+}
+
+body .my-regrets-header h1 {
+    margin: 0;
+}
+
+body .my-regret-card {
+    margin-bottom: 18px;
+    padding: 24px 26px 22px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-left: 5px solid var(--primary);
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+body .my-regret-card h3 {
+    margin: 0 0 6px;
+    color: var(--ink);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+body .my-regret-card p {
+    margin: 0 0 4px;
+    color: var(--ink-soft);
+}
+
+body .my-regret-card .status {
+    margin: 10px 0 4px;
+    padding: 5px 14px;
+    background: #d1fae5;
+    color: #047857;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+
+body .my-regret-card .status.hidden {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+body .card-actions {
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(196, 181, 253, 0.45);
+}
+
+body .card-actions .button {
+    padding: 9px 22px;
+    font-size: 14px;
+}
+
+body .danger-button {
+    padding: 9px 22px;
+    background: linear-gradient(135deg, #fb7185, #e11d48);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 999px;
+    box-shadow: 0 6px 16px rgba(225, 29, 72, 0.28);
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.25s var(--ease);
+}
+
+body .danger-button:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 22px rgba(225, 29, 72, 0.4);
+    filter: brightness(1.06);
+}
+
+/* "You haven't shared any regrets yet." */
+body .my-regrets > p {
+    padding: 42px 24px;
+    background: rgba(255, 255, 255, 0.45);
+    border: 2px dashed rgba(167, 139, 250, 0.7);
+    border-radius: 22px;
+    color: var(--ink-soft);
+    font-size: 16px;
+    text-align: center;
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 600px) {
+    body .profile-container,
+    body .create-container {
+        margin: 22px 14px 40px;
+        padding: 30px 20px 26px;
+        border-radius: 22px;
+    }
+
+    body .profile-container h1,
+    body .create-container h1,
+    body .my-regrets h1 {
+        font-size: 26px;
+    }
+
+    body .profile-info {
+        grid-template-columns: 1fr;
+    }
+
+    body .picture-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    body .my-regrets {
+        padding: 0 14px;
+    }
+
+    body .my-regrets-header {
+        padding: 18px;
+    }
+
+    body .my-regrets-header .button {
+        width: 100%;
+    }
+
+    body .my-regret-card {
+        padding: 20px 18px;
+    }
+
+    body .form-actions {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+
+    body .profile-container button.button,
+    body .create-container button.button {
+        width: 100%;
+    }
+}
+
+
+/* =========================================================
+   15. LOGIN / REGISTER: no icon can ever be oversized
+   Any stray svg or image inside the form is capped at 20px, and
+   a plain svg that is not the eye button is taken out of the layout.
+   ========================================================= */
+.auth-page .login-container form svg,
+.auth-page .register-container form svg,
+.auth-page .login-container label svg,
+.auth-page .register-container label svg {
+    width: 20px !important;
+    height: 20px !important;
+    max-width: 20px !important;
+    max-height: 20px !important;
+    flex: none;
+}
+
+/* Icons that sit loose between the fields: show them inside the field's left edge */
+.auth-page form > svg,
+.auth-page form > .input-icon,
+.auth-page form > .field-icon {
+    display: none !important;
+}
+
+.auth-page form img {
+    max-width: 24px;
+    max-height: 24px;
+}
+
+
+/* =========================================================
+   16. LOGIN / REGISTER: only the eye button may be an svg
+   The envelope / lock icons are already drawn inside each field,
+   so any other svg in the form (in any wrapper) is hidden.
+   ========================================================= */
+.auth-page form svg:not(.icon-eye):not(.icon-eye-off),
+.auth-page form label svg:not(.icon-eye):not(.icon-eye-off),
+.auth-page .password-wrap > svg:not(.icon-eye):not(.icon-eye-off) {
+    display: none !important;
+}
+
+
+/* =========================================================
+   17. The field icons (mail / lock / person) made by js/auth.js
+   Rule 16 hides every svg except the eye, so show these again.
+   Real elements are used (not background images) so Chrome autofill
+   cannot remove them.
+   ========================================================= */
+.auth-page form .field-wrap .field-icon svg,
+.auth-page form .password-wrap .field-icon svg {
+    display: block !important;
+    width: 20px !important;
+    height: 20px !important;
+}
+
+
+/* =========================================================
+   18. BACK BUTTON WITHOUT ARROW (My Profile, My Regrets,
+   Edit Your Regret, Edit Profile)
+   A clean pill: soft white with a purple outline, and it fills
+   with the purple gradient when you hover it.
+   ========================================================= */
+body .back-link {
+    gap: 0;
+    padding: 10px 26px;
+    background: rgba(255, 255, 255, 0.82);
+    border: 1.5px solid rgba(124, 58, 237, 0.28);
+    box-shadow: 0 6px 18px rgba(124, 58, 237, 0.12);
+    color: var(--primary-dark);
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    transform: none;
+}
+
+body .back-link:hover {
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    border-color: transparent;
+    box-shadow: 0 12px 26px rgba(124, 58, 237, 0.38);
+    color: #ffffff;
+    transform: translateY(-2px);
+}
+
+body .back-link:active {
+    transform: translateY(0) scale(0.97);
+}
+
+
+/* =========================================================
+   19. FULL-WIDTH PAGES
+   Pages use the whole screen (with a soft side margin) instead of
+   a narrow card in the middle. Change --page-gutter to make the
+   side margin smaller or bigger on every page at once.
+   ========================================================= */
+:root {
+    --page-gutter: clamp(16px, 4.5vw, 88px);
+}
+
+/* Normal user pages (Dashboard, Categories, Stories, Notifications...) */
+body .ui-page {
+    max-width: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: var(--page-gutter) !important;
+    padding-right: var(--page-gutter) !important;
+}
+
+/* My Regrets */
+body .my-regrets {
+    max-width: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: var(--page-gutter) !important;
+    padding-right: var(--page-gutter) !important;
+}
+
+/* Profile, Edit Regret, Share Regret, Report: the glass panel */
+body .profile-container,
+body .create-container,
+body .container {
+    max-width: none !important;
+    margin-left: var(--page-gutter) !important;
+    margin-right: var(--page-gutter) !important;
+}
+
+body .container {
+    margin-top: 40px !important;
+    margin-bottom: 56px !important;
+}
+
+/* Admin pages */
+body .admin-content > * {
+    max-width: none !important;
+}
+
+body .admin-page,
+body .announce-card {
+    max-width: none !important;
+}
+
+body .admin-page {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+
+
+/* =========================================================
+   20. MY PROFILE: two columns on a wide screen + nicer text
+   Left: your account facts. Right: the edit form.
+   ========================================================= */
+body .profile-container {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    column-gap: 40px;
+    align-items: start;
+    padding: 48px clamp(24px, 4vw, 64px) 44px;
+}
+
+body .profile-container > h1,
+body .profile-container > .profile-intro,
+body .profile-container > .profile-message,
+body .profile-container > p:last-child {
+    grid-column: 1 / -1;
+}
+
+body .profile-container > h1 {
+    font-size: 40px;
+    line-height: 1.15;
+}
+
+body .profile-container > .profile-intro {
+    margin-bottom: 34px;
+    color: var(--ink-soft);
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.7;
+}
+
+/* Left column: account facts, one under another */
+body .profile-info {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+    margin-bottom: 0 !important;
+}
+
+body .profile-info::before,
+body .profile-container > form::before {
+    display: block;
+    margin-bottom: 14px;
+    color: var(--ink);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+body .profile-info::before { content: "Account details"; }
+body .profile-container > form::before { content: "Edit your information"; }
+
+body .profile-info p {
+    padding: 16px 20px;
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+body .profile-info strong {
+    margin-bottom: 4px;
+    font-size: 11.5px;
+    letter-spacing: 0.1em;
+}
+
+/* Right column: the form */
+body .profile-container > form {
+    padding: 26px 30px 30px;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 22px;
+    box-shadow: 0 10px 30px rgba(124, 58, 237, 0.1);
+}
+
+body .profile-container label {
+    margin: 22px 0 9px;
+    font-size: 14.5px;
+    font-weight: 600;
+}
+
+body .profile-container > form label:first-of-type {
+    margin-top: 4px;
+}
+
+body .profile-container input[type="text"],
+body .profile-container textarea {
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+body .profile-container textarea {
+    min-height: 170px;
+}
+
+body .profile-container button.button {
+    margin-top: 26px;
+}
+
+/* Back button row */
+body .profile-container > p:last-child {
+    margin-top: 34px !important;
+}
+
+@media (max-width: 900px) {
+    body .profile-container {
+        grid-template-columns: 1fr;
+        padding: 34px 20px 30px;
+    }
+
+    body .profile-info { margin-bottom: 26px !important; }
+    body .profile-container > h1 { font-size: 32px; }
+    body .profile-container > form { padding: 22px 18px 24px; }
+}
+
+
+/* =========================================================
+   21. BACK BUTTON: same clean look on every page
+   (also inside the login / forgot password card)
+   ========================================================= */
+body .back-link,
+body .auth-page .login-container a.back-link,
+body .auth-page .register-container a.back-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 0 18px;
+    padding: 10px 28px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(245, 243, 255, 0.9));
+    border: 1.5px solid rgba(124, 58, 237, 0.3);
+    border-radius: 999px;
+    box-shadow: 0 6px 18px rgba(124, 58, 237, 0.14);
+    color: var(--primary-dark);
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-decoration: none;
+}
+
+body .back-link:hover,
+body .auth-page .login-container a.back-link:hover,
+body .auth-page .register-container a.back-link:hover {
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    border-color: transparent;
+    box-shadow: 0 12px 26px rgba(124, 58, 237, 0.4);
+    color: #ffffff;
+    transform: translateY(-2px);
+}
+
+
+/* =========================================================
+   22. NO ARROW ANYWHERE ON BACK BUTTONS
+   Even if an old page still has the arrow circle, it stays hidden.
+   ========================================================= */
+body .back-link .back-arrow {
+    display: none !important;
+}
+
+
+/* =========================================================
+   23. LIVE BACKGROUND FOR EVERY PAGE (except the home page)
+   Made by includes/bg_effects.php. Rising glass bubbles, twinkling
+   stars, drifting and spinning shapes, sweeping light beams, moving
+   waves, morphing colour blobs, and a slight follow-the-mouse effect.
+   ========================================================= */
+
+/* Two more colour blobs that change shape while they float */
+.site-bg .b4,
+.site-bg .b5,
+.auth-bg .b4,
+.auth-bg .b5 {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(70px);
+}
+
+.site-bg .b4 {
+    width: 30vw; height: 30vw; max-width: 400px; max-height: 400px;
+    top: 58%; left: -6%;
+    background: rgba(56, 189, 248, 0.26);
+    animation: fxMorph 17s ease-in-out infinite alternate, uiBlobB 25s ease-in-out infinite alternate-reverse;
+}
+
+.site-bg .b5 {
+    width: 26vw; height: 26vw; max-width: 340px; max-height: 340px;
+    top: 6%; right: 14%;
+    background: rgba(251, 113, 133, 0.26);
+    animation: fxMorph 21s ease-in-out infinite alternate-reverse, uiBlobA 23s ease-in-out infinite alternate;
+}
+
+/* The same background behind the login / register pages */
+.auth-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: linear-gradient(135deg, #ede9fe 0%, #e9d5ff 35%, #fbcfe8 70%, #ddd6fe 100%);
+    background-size: 300% 300%;
+    animation: uiGradient 20s ease infinite;
+}
+
+.auth-bg .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.85;
+}
+
+.auth-bg .b1 {
+    width: 38vw; height: 38vw; max-width: 500px; max-height: 500px;
+    top: -10%; left: -8%;
+    background: rgba(124, 58, 237, 0.50);
+    animation: fxMorph 19s ease-in-out infinite alternate, uiBlobA 20s ease-in-out infinite alternate;
+}
+
+.auth-bg .b2 {
+    width: 32vw; height: 32vw; max-width: 430px; max-height: 430px;
+    top: 35%; right: -8%;
+    background: rgba(236, 72, 153, 0.34);
+    animation: fxMorph 23s ease-in-out infinite alternate-reverse, uiBlobB 24s ease-in-out infinite alternate;
+}
+
+.auth-bg .b3 {
+    width: 34vw; height: 34vw; max-width: 450px; max-height: 450px;
+    bottom: -12%; left: 28%;
+    background: rgba(99, 102, 241, 0.38);
+    animation: fxMorph 25s ease-in-out infinite alternate, uiBlobA 26s ease-in-out infinite alternate-reverse;
+}
+
+.auth-bg .b4 {
+    width: 28vw; height: 28vw; max-width: 380px; max-height: 380px;
+    top: 58%; right: 8%;
+    background: rgba(56, 189, 248, 0.26);
+    animation: fxMorph 17s ease-in-out infinite alternate, uiBlobB 25s ease-in-out infinite alternate-reverse;
+}
+
+.auth-bg .b5 {
+    width: 24vw; height: 24vw; max-width: 320px; max-height: 320px;
+    top: 6%; right: 16%;
+    background: rgba(251, 113, 133, 0.28);
+    animation: fxMorph 21s ease-in-out infinite alternate-reverse, uiBlobA 23s ease-in-out infinite alternate;
+}
+
+/* The forms and the purple side panel stay above the background */
+.auth-page > .auth-side,
+.auth-page > .login-container,
+.auth-page > .register-container {
+    position: relative;
+    z-index: 2;
+}
+
+.auth-page > .auth-side {
+    position: sticky;
+}
+
+/* ---------- The effects layer ---------- */
+.fx {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* A soft glow that slowly breathes */
+.fx::before {
+    content: "";
+    position: absolute;
+    inset: -10%;
+    background:
+        radial-gradient(circle at 18% 14%, rgba(255, 255, 255, 0.65), transparent 34%),
+        radial-gradient(circle at 86% 82%, rgba(244, 114, 182, 0.26), transparent 40%);
+    animation: fxGlow 9s ease-in-out infinite alternate;
+}
+
+.fx-layer {
+    position: absolute;
+    inset: 0;
+    transform: translate3d(calc(var(--mx, 0) * var(--k, 0) * 1px), calc(var(--my, 0) * var(--k, 0) * 0.7px), 0);
+}
+
+/* Glass bubbles rising and swaying */
+.fx-bubble {
+    position: absolute;
+    bottom: -60px;
+    left: var(--x);
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    background: radial-gradient(
+        circle at 30% 28%,
+        rgba(255, 255, 255, 0.95),
+        rgba(255, 255, 255, 0.3) 26%,
+        rgba(167, 139, 250, 0.30) 62%,
+        rgba(192, 38, 211, 0.20)
+    );
+    box-shadow:
+        inset -4px -6px 10px rgba(124, 58, 237, 0.14),
+        0 6px 16px rgba(124, 58, 237, 0.14);
+    opacity: 0;
+    animation: fxRise var(--t) linear var(--d) infinite;
+    will-change: transform, opacity;
+}
+
+/* Four-point stars that twinkle */
+.fx-star {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--s);
+    height: var(--s);
+    background: var(--c);
+    clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+    opacity: 0;
+    animation: fxTwinkle var(--t) ease-in-out var(--d) infinite;
+}
+
+/* Rings, squares, plus signs, triangles and dot grids that drift and spin */
+.fx-shape {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--s);
+    height: var(--s);
+    animation:
+        fxFloat var(--t) ease-in-out var(--d) infinite alternate,
+        fxSpin var(--t2) linear infinite;
+}
+
+.fx-shape.ring     { border: 3px solid var(--c); border-radius: 50%; }
+.fx-shape.squircle { border: 3px solid var(--c); border-radius: 32%; }
+.fx-shape.diamond  { border: 3px solid var(--c); border-radius: 9px; }
+
+.fx-shape.plus {
+    border-radius: 4px;
+    background:
+        linear-gradient(var(--c), var(--c)) center / 100% 22% no-repeat,
+        linear-gradient(var(--c), var(--c)) center / 22% 100% no-repeat;
+}
+
+.fx-shape.tri {
+    background: var(--c);
+    clip-path: polygon(50% 8%, 94% 90%, 6% 90%);
+}
+
+.fx-shape.dots {
+    background: radial-gradient(var(--c) 26%, transparent 29%) 0 0 / 33.34% 33.34%;
+}
+
+/* Light beams sweeping across */
+.fx-beam {
+    position: absolute;
+    top: -30%;
+    left: -25%;
+    width: 16vw;
+    min-width: 120px;
+    height: 160%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    filter: blur(6px);
+    rotate: 18deg;
+    opacity: 0;
+    animation: fxBeam 19s ease-in-out var(--d, 0s) infinite;
+}
+
+.fx-beam.b2 {
+    width: 9vw;
+    min-width: 70px;
+    animation-duration: 25s;
+}
+
+/* Two waves along the bottom, moving in opposite directions */
+.fx-wave {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 160px;
+    background-repeat: repeat-x;
+    background-size: 1200px 100%;
+    background-position: 0 100%;
+    animation: fxWave 28s linear infinite;
+}
+
+.fx-wave.w1 {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1200 150%22 preserveAspectRatio=%22none%22%3E%3Cpath d=%22M0 70C150 25 300 115 450 70S750 25 900 70 1050 115 1200 70V150H0Z%22 fill=%22rgba(167,139,250,0.26)%22/%3E%3C/svg%3E");
+}
+
+.fx-wave.w2 {
+    height: 120px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1200 150%22 preserveAspectRatio=%22none%22%3E%3Cpath d=%22M0 70C150 25 300 115 450 70S750 25 900 70 1050 115 1200 70V150H0Z%22 fill=%22rgba(244,114,182,0.20)%22/%3E%3C/svg%3E");
+    animation-duration: 40s;
+    animation-direction: reverse;
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes fxRise {
+    0%   { transform: translate3d(0, 0, 0) scale(0.6); opacity: 0; }
+    12%  { opacity: 0.9; }
+    50%  { transform: translate3d(var(--sw), -55vh, 0) scale(1); }
+    88%  { opacity: 0.8; }
+    100% { transform: translate3d(calc(var(--sw) * -0.7), -118vh, 0) scale(1.15); opacity: 0; }
+}
+
+@keyframes fxTwinkle {
+    0%, 100% { opacity: 0;   scale: 0.25; rotate: 0deg; }
+    50%      { opacity: 0.9; scale: 1;    rotate: 90deg; }
+}
+
+@keyframes fxFloat {
+    from { translate: 0 0; scale: 1; }
+    to   { translate: var(--dx) var(--dy); scale: 1.18; }
+}
+
+@keyframes fxSpin {
+    from { rotate: 0deg; }
+    to   { rotate: 360deg; }
+}
+
+@keyframes fxBeam {
+    0%   { translate: 0 0; opacity: 0; }
+    12%  { opacity: 0.8; }
+    60%  { opacity: 0.55; }
+    100% { translate: 160vw 0; opacity: 0; }
+}
+
+@keyframes fxWave {
+    from { background-position: 0 100%; }
+    to   { background-position: 1200px 100%; }
+}
+
+@keyframes fxGlow {
+    from { opacity: 0.55; transform: translate(0, 0) scale(1); }
+    to   { opacity: 1;    transform: translate(2%, 3%) scale(1.08); }
+}
+
+@keyframes fxMorph {
+    0%   { border-radius: 50% 50% 50% 50% / 50% 50% 50% 50%; }
+    33%  { border-radius: 62% 38% 46% 54% / 55% 42% 58% 45%; }
+    66%  { border-radius: 38% 62% 58% 42% / 44% 60% 40% 56%; }
+    100% { border-radius: 54% 46% 38% 62% / 60% 38% 62% 40%; }
+}
+
+/* Phones: fewer things moving */
+@media (max-width: 700px) {
+    .fx-bubble:nth-child(n+11),
+    .fx-star:nth-child(n+10),
+    .fx-shape:nth-child(n+6),
+    .fx-beam {
+        display: none;
+    }
+
+    .fx-wave { height: 100px; }
+    .fx-wave.w2 { height: 76px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fx-bubble,
+    .fx-star,
+    .fx-shape,
+    .fx-beam,
+    .fx-wave,
+    .fx::before,
+    .auth-bg,
+    .auth-bg .blob,
+    .site-bg .b4,
+    .site-bg .b5 {
+        animation: none !important;
+    }
+
+    .fx-bubble,
+    .fx-beam { display: none; }
+    .fx-star { opacity: 0.6; }
+}

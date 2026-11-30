@@ -57,6 +57,10 @@ $adminIsOpen = str_starts_with($currentPage, "admin_") && $currentPage !== "admi
     rel="stylesheet"
     href="css/inner-pages.css?v=<?= @filemtime(__DIR__ . "/../css/inner-pages.css") ?: 1 ?>"
 >
+<link
+    rel="stylesheet"
+    href="css/theme.css?v=<?= @filemtime(__DIR__ . "/../css/theme.css") ?: 1 ?>"
+>
 <div class="scroll-progress" aria-hidden="true"><span></span></div>
 <header class="navbar has-toggle">
     <a class="logo" href="<?= isset($_SESSION["user_id"]) ? "dashboard.php" : "index.php" ?>">

@@ -164,16 +164,16 @@ function chip_link(?int $id, string $search): string
         }
 
         .chip:hover {
-            border-color: #6366f1;
-            color: #4f46e5;
+            border-color: #7c3aed;
+            color: #6d28d9;
             transform: translateY(-2px);
         }
 
         .chip.active {
             border-color: transparent;
-            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            background: linear-gradient(135deg, #7c3aed, #a855f7);
             color: #ffffff;
-            box-shadow: 0 6px 14px rgba(99, 102, 241, 0.3);
+            box-shadow: 0 6px 14px rgba(124, 58, 237, 0.3);
         }
 
         .results-line {
@@ -183,7 +183,7 @@ function chip_link(?int $id, string $search): string
 
         .results-line a {
             margin-left: 8px;
-            color: #4f46e5;
+            color: #6d28d9;
             font-weight: 600;
         }
 
@@ -224,7 +224,7 @@ function chip_link(?int $id, string $search): string
         }
 
         .story h2 a:hover {
-            color: #4f46e5;
+            color: #6d28d9;
         }
 
         .story p {
@@ -273,7 +273,7 @@ function chip_link(?int $id, string $search): string
             width: 32px;
             height: 32px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #6366f1, #38bdf8);
+            background: linear-gradient(135deg, #7c3aed, #c084fc);
             color: #ffffff;
             font-size: 14px;
             font-weight: 700;
@@ -290,7 +290,7 @@ function chip_link(?int $id, string $search): string
         .story-read {
             display: inline-block;
             margin-top: 14px;
-            color: #4f46e5;
+            color: #6d28d9;
             font-weight: 700;
             text-decoration: none;
         }

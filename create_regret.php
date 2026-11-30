@@ -157,7 +157,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             width: 30px;
             height: 30px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            background: linear-gradient(135deg, #7c3aed, #a855f7);
             color: #ffffff;
             font-size: 14px;
             font-weight: 800;
@@ -194,8 +194,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         .create-form select:focus,
         .create-form textarea:focus {
             outline: none;
-            border-color: #6366f1;
-            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+            border-color: #7c3aed;
+            box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.15);
         }
 
         .create-form textarea {

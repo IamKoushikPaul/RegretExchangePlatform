@@ -270,7 +270,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
         .password-wrap .toggle-password:hover {
-            color: #4f46e5 !important;
+            color: #6d28d9 !important;
         }
 
         .toggle-password svg {

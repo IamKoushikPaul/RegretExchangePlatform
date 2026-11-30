@@ -169,7 +169,7 @@ $adminTiles = [
             width: 110px;
             height: 110px;
             border-radius: 50%;
-            background: rgba(99, 102, 241, 0.08);
+            background: rgba(124, 58, 237, 0.08);
             transition: transform 0.4s ease;
         }
 
@@ -186,7 +186,7 @@ $adminTiles = [
         .stat-tile h2 {
             margin: 6px 0;
             font-size: 40px;
-            color: #4f46e5;
+            color: #6d28d9;
             line-height: 1.1;
         }
 
@@ -220,7 +220,7 @@ $adminTiles = [
         .link-tile {
             display: block;
             padding: 20px;
-            border-left: 5px solid #6366f1;
+            border-left: 5px solid #7c3aed;
             text-decoration: none;
             color: inherit;
         }
@@ -234,7 +234,7 @@ $adminTiles = [
         }
 
         .link-tile .link-arrow {
-            color: #6366f1;
+            color: #7c3aed;
             transition: transform 0.25s ease;
         }
 
@@ -291,7 +291,7 @@ $adminTiles = [
         }
 
         .regret-list a.title:hover {
-            color: #4f46e5;
+            color: #6d28d9;
         }
 
         .regret-list small {

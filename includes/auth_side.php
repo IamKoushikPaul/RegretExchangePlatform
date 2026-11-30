@@ -49,8 +49,13 @@ $authIsAdmin = $authKind === "admin";
     rel="stylesheet"
     href="css/auth.css?v=<?= @filemtime(__DIR__ . "/../css/auth.css") ?: 1 ?>"
 >
+<link
+    rel="stylesheet"
+    href="css/theme.css?v=<?= @filemtime(__DIR__ . "/../css/theme.css") ?: 1 ?>"
+>
 
 <div class="auth-page">
+<?php require_once __DIR__ . "/bg_effects.php"; render_auth_bg(); ?>
 
     <aside class="auth-side <?= $authIsAdmin ? "admin" : "" ?>">
 
@@ -98,7 +103,7 @@ $authIsAdmin = $authKind === "admin";
                 <blockquote>Learning is not about being perfect. It is about growing.</blockquote>
             </div>
 
-            <a class="auth-back" href="index.php">&larr; Back to home</a>
+            <a class="auth-back" href="index.php">Back to home</a>
         </div>
 
     </aside>

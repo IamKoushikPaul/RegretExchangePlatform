@@ -290,7 +290,7 @@ $sections = [
             overflow-wrap: anywhere;
         }
 
-        .story-part.happened { --accent: #6366f1; }
+        .story-part.happened { --accent: #7c3aed; }
         .story-part.regret   { --accent: #e11d48; }
 
         .story-part.lesson {
@@ -418,7 +418,7 @@ $sections = [
         .comment-form .me {
             width: 42px;
             height: 42px;
-            background: linear-gradient(135deg, #6366f1, #38bdf8);
+            background: linear-gradient(135deg, #7c3aed, #c084fc);
             color: #ffffff;
             font-weight: 800;
         }
@@ -443,8 +443,8 @@ $sections = [
 
         .comment-form textarea:focus {
             outline: none;
-            border-color: #6366f1;
-            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+            border-color: #7c3aed;
+            box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.15);
         }
 
         .comment-form .ui-btn {
@@ -456,8 +456,8 @@ $sections = [
             margin: 0 0 24px;
             padding: 16px;
             border-radius: 12px;
-            background: #eef2ff;
-            color: #3730a3;
+            background: #f5f3ff;
+            color: #4c1d95;
             text-align: center;
         }
 
@@ -479,8 +479,8 @@ $sections = [
         }
 
         .comment .avatar.initial {
-            background: #eef2ff;
-            color: #4f46e5;
+            background: #f5f3ff;
+            color: #6d28d9;
         }
 
         .comment-body {
@@ -538,7 +538,7 @@ $sections = [
         }
 
         .author-card .avatar.initial {
-            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            background: linear-gradient(135deg, #7c3aed, #a855f7);
             color: #ffffff;
             font-size: 34px;
         }
@@ -562,7 +562,7 @@ $sections = [
 
         .author-stats strong {
             display: block;
-            color: #4f46e5;
+            color: #6d28d9;
             font-size: 22px;
         }
 
@@ -601,7 +601,7 @@ $sections = [
 
         .related-list a:hover {
             padding-left: 6px;
-            color: #4f46e5;
+            color: #6d28d9;
         }
 
         .related-empty {

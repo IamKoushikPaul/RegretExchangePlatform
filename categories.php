@@ -26,8 +26,8 @@ while ($result && $row = $result->fetch_assoc()) {
 
 // A colour for each card (the list repeats if there are more categories)
 $colors = [
-    "#6366f1", "#0ea5e9", "#ec4899", "#f59e0b",
-    "#10b981", "#8b5cf6", "#ef4444", "#14b8a6",
+    "#7c3aed", "#c026d3", "#ec4899", "#f59e0b",
+    "#10b981", "#a855f7", "#ef4444", "#14b8a6",
 ];
 ?>
 <!DOCTYPE html>

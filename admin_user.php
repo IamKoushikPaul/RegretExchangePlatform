@@ -114,11 +114,11 @@ $isMe = $userId === $adminId;
             height: 100px;
             border-radius: 50%;
             object-fit: cover;
-            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            background: linear-gradient(135deg, #7c3aed, #a855f7);
             color: #ffffff;
             font-size: 40px;
             font-weight: 800;
-            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
+            box-shadow: 0 8px 20px rgba(124, 58, 237, 0.3);
         }
 
         .profile-info {
@@ -167,7 +167,7 @@ $isMe = $userId === $adminId;
 
         .number-box strong {
             display: block;
-            color: #4f46e5;
+            color: #6d28d9;
             font-size: 28px;
         }
 

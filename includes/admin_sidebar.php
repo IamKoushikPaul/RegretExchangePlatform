@@ -37,6 +37,10 @@ if (file_exists(__DIR__ . "/../admin_logs.php")) {
     rel="stylesheet"
     href="css/admin.css?v=<?= @filemtime(__DIR__ . "/../css/admin.css") ?: 1 ?>"
 >
+<link
+    rel="stylesheet"
+    href="css/theme.css?v=<?= @filemtime(__DIR__ . "/../css/theme.css") ?: 1 ?>"
+>
 
 <aside class="admin-sidebar">
 

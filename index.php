@@ -31,25 +31,23 @@ $teamMembers = [
     [
         "name"       => "Koushik Paul",
         "department" => "CSE",
-        
+        "id"         => "41240202205",
         "email"      => "koushik2005paul@gmail.com",
         "photo"      => "images/team/member1.jpg",
     ],
     [
         "name"       => "Mustasim Fuad",
         "department" => "CSE",
-        //"id"         => "41",
-        "email"      => "mustasimfuad2317@gmail.com",
+        "id"         => "41240202317",
+        "email"      => "mustasimfuad@example.com",
         "photo"      => "images/team/member2.jpg",
     ],
 ];
 
 $advisors = [
     [
-        "name"  => "Md. Delwar Shahadat Deepu (Lecturer)",
-        //"Department" => "CSE",
-        //"Designation" => "Lecturer",
-        "email" => "deepu@nub.ac.bd",
+        "name"  => "Advisor Name",
+        "email" => "advisor@example.com",
         "photo" => "images/advisors/advisor1.jpg",
     ],
 ];
@@ -180,7 +178,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             overflow: hidden;
             pointer-events: none;
             background: linear-gradient(
-                120deg, #eef2ff, #e0e7ff, #f5f3ff, #e0f2fe, #eef2ff
+                120deg, #f5f3ff, #ede9fe, #f5f3ff, #e0f2fe, #f5f3ff
             );
             background-size: 300% 300%;
             animation: heroGradient 16s ease infinite;
@@ -196,7 +194,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
         .page-bg .b1 {
             width: 40vw; height: 40vw; max-width: 520px; max-height: 520px;
             top: -8%; left: -8%;
-            background: rgba(99, 102, 241, 0.40);
+            background: rgba(124, 58, 237, 0.40);
             animation: blobFloat1 18s ease-in-out infinite alternate;
         }
 
@@ -210,7 +208,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
         .page-bg .b3 {
             width: 36vw; height: 36vw; max-width: 480px; max-height: 480px;
             bottom: -12%; left: 25%;
-            background: rgba(56, 189, 248, 0.32);
+            background: rgba(192, 132, 252, 0.32);
             animation: blobFloat3 20s ease-in-out infinite alternate;
         }
 
@@ -225,7 +223,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             position: absolute;
             bottom: -20px;
             border-radius: 50%;
-            background: rgba(99, 102, 241, 0.35);
+            background: rgba(124, 58, 237, 0.35);
             animation: dotRise linear infinite;
         }
 
@@ -286,7 +284,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
 
         .hero .button:hover {
             transform: translateY(-3px);
-            box-shadow: 0 10px 22px rgba(79, 70, 229, 0.25);
+            box-shadow: 0 10px 22px rgba(109, 40, 217, 0.25);
         }
 
         /* =========================================================
@@ -330,7 +328,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
         .stat-box strong {
             display: block;
             font-size: 34px;
-            color: #4f46e5;
+            color: #6d28d9;
             line-height: 1.2;
         }
 
@@ -372,10 +370,10 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             height: 34px;
             line-height: 34px;
             border-radius: 50%;
-            background: #6366f1;
+            background: #7c3aed;
             color: #ffffff;
             font-weight: 800;
-            box-shadow: 0 6px 14px rgba(99, 102, 241, 0.4);
+            box-shadow: 0 6px 14px rgba(124, 58, 237, 0.4);
         }
 
         .step-icon {
@@ -430,7 +428,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             left: 0;
             width: 100%;
             height: 4px;
-            background: linear-gradient(90deg, #6366f1, #38bdf8);
+            background: linear-gradient(90deg, #7c3aed, #c084fc);
             transform: scaleX(0);
             transform-origin: left;
             transition: transform 0.35s ease;
@@ -464,10 +462,10 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             min-height: 300px;
             border-radius: 20px;
             overflow: hidden;
-            background: linear-gradient(135deg, #6366f1, #8b5cf6, #38bdf8);
+            background: linear-gradient(135deg, #7c3aed, #a855f7, #c084fc);
             background-size: 200% 200%;
             animation: heroGradient 10s ease infinite;
-            box-shadow: 0 20px 40px rgba(99, 102, 241, 0.25);
+            box-shadow: 0 20px 40px rgba(124, 58, 237, 0.25);
         }
 
         .about-visual img {
@@ -493,7 +491,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             padding: 8px 14px;
             border-radius: 30px;
             background: rgba(255, 255, 255, 0.92);
-            color: #4338ca;
+            color: #5b21b6;
             font-size: 13px;
             font-weight: 700;
             box-shadow: 0 6px 16px rgba(15, 23, 42, 0.15);
@@ -544,7 +542,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             margin: 0 auto 18px;
             border-radius: 50%;
             padding: 4px;
-            background: linear-gradient(135deg, #6366f1, #8b5cf6, #38bdf8);
+            background: linear-gradient(135deg, #7c3aed, #a855f7, #c084fc);
             background-size: 200% 200%;
             animation: heroGradient 6s ease infinite;
         }
@@ -568,8 +566,8 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             display: flex;
             align-items: center;
             justify-content: center;
-            background: #eef2ff;
-            color: #4f46e5;
+            background: #f5f3ff;
+            color: #6d28d9;
             font-size: 44px;
             font-weight: 800;
         }
@@ -583,8 +581,8 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             margin-bottom: 12px;
             padding: 4px 12px;
             border-radius: 20px;
-            background: #eef2ff;
-            color: #4f46e5;
+            background: #f5f3ff;
+            color: #6d28d9;
             font-size: 12px;
             font-weight: 700;
         }
@@ -614,7 +612,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
         }
 
         .person-info a {
-            color: #4f46e5;
+            color: #6d28d9;
         }
 
         .person-info a:hover {
@@ -630,7 +628,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             text-align: center;
             border-radius: 22px;
             color: #ffffff;
-            background: linear-gradient(120deg, #4f46e5, #7c3aed, #0ea5e9, #4f46e5);
+            background: linear-gradient(120deg, #6d28d9, #7c3aed, #c026d3, #6d28d9);
             background-size: 300% 300%;
             animation: heroGradient 12s ease infinite;
         }
@@ -648,7 +646,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
 
         .cta-section .button {
             background: #ffffff;
-            color: #4338ca;
+            color: #5b21b6;
             transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
 
