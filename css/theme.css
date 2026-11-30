@@ -479,7 +479,7 @@ html {
     --glass-bg: rgba(255, 255, 255, 0.42);
     --glass-bg-strong: rgba(255, 255, 255, 0.64);
     --glass-border: rgba(255, 255, 255, 0.72);
-    --glass-blur: blur(18px) saturate(170%);
+    --glass-blur: blur(8px);
     --glass-shadow: 0 8px 32px rgba(91, 33, 182, 0.14),
                     inset 0 1px 0 rgba(255, 255, 255, 0.85);
     --glass-shadow-hover: 0 16px 44px rgba(91, 33, 182, 0.24),
@@ -542,24 +542,24 @@ html {
 /* ---------- Top bar and menu ---------- */
 .navbar {
     background: rgba(255, 255, 255, 0.5);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     border-bottom: 1px solid rgba(255, 255, 255, 0.7);
     box-shadow: 0 8px 28px rgba(91, 33, 182, 0.1);
 }
 
 .nav-dropdown-menu {
     background: rgba(255, 255, 255, 0.72);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
-    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     border: 1px solid var(--glass-border);
 }
 
 /* ---------- Banner: glass over a purple glow ---------- */
 .page-hero {
     background: linear-gradient(135deg, rgba(91, 33, 182, 0.88), rgba(124, 58, 237, 0.8), rgba(192, 38, 211, 0.7));
-    -webkit-backdrop-filter: blur(14px) saturate(160%);
-    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     border: 1px solid rgba(255, 255, 255, 0.35);
     box-shadow: 0 20px 50px rgba(91, 33, 182, 0.3),
                 inset 0 1px 0 rgba(255, 255, 255, 0.4);
@@ -653,8 +653,8 @@ textarea:focus {
     .login-container,
     .admin-table-wrap,
     .table-wrap {
-        -webkit-backdrop-filter: blur(12px) saturate(150%);
-        backdrop-filter: blur(12px) saturate(150%);
+        -webkit-backdrop-filter: blur(8px);
+        backdrop-filter: blur(8px);
     }
 }
 
@@ -705,8 +705,8 @@ textarea:focus {
 .auth-page > .login-container,
 .auth-page > .register-container {
     background: rgba(255, 255, 255, 0.46);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
-    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.75);
 }
 
@@ -749,8 +749,8 @@ body .create-container {
     margin: 44px auto 56px;
     padding: 40px 40px 36px;
     background: rgba(255, 255, 255, 0.5);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
-    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.75);
     border-radius: 28px;
     box-shadow: 0 24px 60px rgba(76, 29, 149, 0.16),
@@ -1031,8 +1031,8 @@ body .my-regrets-header {
     margin-bottom: 26px;
     padding: 22px 26px;
     background: rgba(255, 255, 255, 0.5);
-    -webkit-backdrop-filter: blur(18px) saturate(170%);
-    backdrop-filter: blur(18px) saturate(170%);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     border: 1px solid rgba(255, 255, 255, 0.75);
     border-radius: 22px;
     box-shadow: var(--glass-shadow);
@@ -1790,4 +1790,95 @@ body .back-link .back-arrow {
     .fx-bubble,
     .fx-beam { display: none; }
     .fx-star { opacity: 0.6; }
+}
+
+
+/* =========================================================
+   24. SPEED: same look, much less work for the computer
+   - big blurred blobs become soft gradients (no blur filter)
+   - blobs, waves and beams move with transform only (runs on the GPU)
+   - no full-page gradient animation, no shape-morphing
+   - lighter glass blur, fewer moving things
+   - weak computers get an even lighter version (class fx-lite)
+   ========================================================= */
+.site-bg,
+.auth-bg {
+    animation: none !important;
+    background-size: 100% 100% !important;
+    contain: paint;
+}
+
+.fx {
+    contain: strict;
+}
+
+.fx::before {
+    animation: none;
+}
+
+.site-bg .blob,
+.auth-bg .blob {
+    filter: none !important;
+    opacity: 1 !important;
+    will-change: transform;
+}
+
+.site-bg .b1, .auth-bg .b1 { background: radial-gradient(circle, rgba(124, 58, 237, 0.50) 0%, rgba(124, 58, 237, 0) 68%) !important; animation: uiBlobA 20s ease-in-out infinite alternate !important; }
+.site-bg .b2, .auth-bg .b2 { background: radial-gradient(circle, rgba(236, 72, 153, 0.38) 0%, rgba(236, 72, 153, 0) 68%) !important; animation: uiBlobB 24s ease-in-out infinite alternate !important; }
+.site-bg .b3, .auth-bg .b3 { background: radial-gradient(circle, rgba(99, 102, 241, 0.42) 0%, rgba(99, 102, 241, 0) 68%) !important; animation: uiBlobA 26s ease-in-out infinite alternate-reverse !important; }
+.site-bg .b4, .auth-bg .b4 { background: radial-gradient(circle, rgba(56, 189, 248, 0.36) 0%, rgba(56, 189, 248, 0) 68%) !important; animation: uiBlobB 25s ease-in-out infinite alternate-reverse !important; }
+.site-bg .b5, .auth-bg .b5 { background: radial-gradient(circle, rgba(251, 113, 133, 0.34) 0%, rgba(251, 113, 133, 0) 68%) !important; animation: uiBlobA 23s ease-in-out infinite alternate !important; }
+
+/* Mouse movement is done by the script, not by CSS variables */
+.fx-layer {
+    transform: none;
+    will-change: transform;
+}
+
+/* Bubbles: no heavy shadow */
+.fx-bubble {
+    box-shadow: none;
+}
+
+/* Beams: no blur filter */
+.fx-beam {
+    filter: none;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4) 35%, rgba(255, 255, 255, 0.55) 50%, rgba(255, 255, 255, 0.4) 65%, transparent);
+}
+
+/* Waves: slide with transform (GPU) instead of animating background-position */
+.fx-wave {
+    right: auto;
+    width: calc(100% + 1200px);
+    will-change: transform;
+    animation: fxWaveMove 28s linear infinite !important;
+}
+
+.fx-wave.w2 {
+    animation-duration: 40s !important;
+    animation-direction: reverse !important;
+}
+
+@keyframes fxWaveMove {
+    from { transform: translate3d(0, 0, 0); }
+    to   { transform: translate3d(-1200px, 0, 0); }
+}
+
+/* "x" = extra decoration: hidden on weak computers and on phones */
+.fx-lite .fx .x,
+.fx-lite .fx-beam {
+    display: none !important;
+}
+
+@media (max-width: 700px) {
+    .fx .x,
+    .fx-beam {
+        display: none !important;
+    }
+}
+
+/* Pause everything while the tab is hidden or while the user scrolls fast is
+   handled by the browser; this stops the page from working in the background */
+@media print {
+    .site-bg, .auth-bg { display: none; }
 }

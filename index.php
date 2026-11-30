@@ -29,17 +29,17 @@ $aboutPhoto = photo_url("images/about.jpg");
 // first letter of the name is shown instead.
 $teamMembers = [
     [
-        "name"       => "Koushik Paul",
-        "department" => "CSE",
-        "id"         => "41240202205",
-        "email"      => "koushik2005paul@gmail.com",
+        "name"       => "Team Member 1",
+        "department" => "Department name",
+        "id"         => "Student ID",
+        "email"      => "member1@example.com",
         "photo"      => "images/team/member1.jpg",
     ],
     [
-        "name"       => "Mustasim Fuad",
-        "department" => "CSE",
-        "id"         => "41240202317",
-        "email"      => "mustasimfuad@example.com",
+        "name"       => "Team Member 2",
+        "department" => "Department name",
+        "id"         => "Student ID",
+        "email"      => "member2@example.com",
         "photo"      => "images/team/member2.jpg",
     ],
 ];
@@ -134,7 +134,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Regret Exchange | Learn and Grow</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=<?= @filemtime(__DIR__ . '/css/style.css') ?: 1 ?>">
 
     <!-- Turn on scroll animations only when JavaScript works -->
     <script>document.documentElement.classList.add("js");</script>
@@ -180,42 +180,41 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             background: linear-gradient(
                 120deg, #f5f3ff, #ede9fe, #f5f3ff, #e0f2fe, #f5f3ff
             );
-            background-size: 300% 300%;
-            animation: heroGradient 16s ease infinite;
+            background-size: 100% 100%;
         }
 
         .page-bg .blob {
             position: absolute;
             border-radius: 50%;
-            filter: blur(70px);
-            opacity: 0.75;
+            opacity: 1;
+            will-change: transform;
         }
 
         .page-bg .b1 {
             width: 40vw; height: 40vw; max-width: 520px; max-height: 520px;
             top: -8%; left: -8%;
-            background: rgba(124, 58, 237, 0.40);
+            background: radial-gradient(circle, rgba(124, 58, 237, 0.55) 0%, rgba(124, 58, 237, 0) 68%);
             animation: blobFloat1 18s ease-in-out infinite alternate;
         }
 
         .page-bg .b2 {
             width: 34vw; height: 34vw; max-width: 450px; max-height: 450px;
             top: 30%; right: -8%;
-            background: rgba(236, 72, 153, 0.22);
+            background: radial-gradient(circle, rgba(236, 72, 153, 0.32) 0%, rgba(236, 72, 153, 0) 68%);
             animation: blobFloat2 22s ease-in-out infinite alternate;
         }
 
         .page-bg .b3 {
             width: 36vw; height: 36vw; max-width: 480px; max-height: 480px;
             bottom: -12%; left: 25%;
-            background: rgba(192, 132, 252, 0.32);
+            background: radial-gradient(circle, rgba(192, 132, 252, 0.45) 0%, rgba(192, 132, 252, 0) 68%);
             animation: blobFloat3 20s ease-in-out infinite alternate;
         }
 
         .page-bg .b4 {
             width: 28vw; height: 28vw; max-width: 380px; max-height: 380px;
             top: 55%; left: -6%;
-            background: rgba(167, 139, 250, 0.30);
+            background: radial-gradient(circle, rgba(167, 139, 250, 0.42) 0%, rgba(167, 139, 250, 0) 68%);
             animation: blobFloat2 26s ease-in-out infinite alternate-reverse;
         }
 
@@ -958,7 +957,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
         var bg = document.querySelector(".page-bg");
 
         if (bg && !reduced) {
-            for (var i = 0; i < 34; i++) {
+            for (var i = 0; i < 14; i++) {
                 var dot = document.createElement("span");
                 var size = 6 + Math.random() * 14;
 
