@@ -41,6 +41,7 @@ $authPanels = [
 [$authTitle, $authText, $authPoints] = $authPanels[$authKind] ?? $authPanels["login"];
 $authIsAdmin = $authKind === "admin";
 ?>
+<?php require_once __DIR__ . "/dark_mode.php"; ?>
 <link
     rel="stylesheet"
     href="css/inner-pages.css?v=<?= @filemtime(__DIR__ . "/../css/inner-pages.css") ?: 1 ?>"

@@ -379,6 +379,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         </button>
     </form>
 
+    <?php
+        $googleText = "signup_with";
+        require __DIR__ . "/includes/google_button.php";
+    ?>
+
     <p class="register-footer">
         Already have an account?
         <a href="login.php">Login</a>

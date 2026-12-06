@@ -1,6 +1,7 @@
 # ---------- Secrets: email and password files (NEVER push these) ----------
 includes/mail_config.php
 includes/secrets.php
+includes/google_config.php
 .env
 
 # ---------- Real user data ----------

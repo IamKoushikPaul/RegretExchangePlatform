@@ -9,7 +9,7 @@ if (
     !isset($_SESSION["user_id"]) ||
     ($_SESSION["user_role"] ?? "") !== "admin"
 ) {
-    header("Location: admin_login.php");
+    header("Location: login.php");
     exit;
 }
 
@@ -20,7 +20,7 @@ if (
     $_SESSION = [];
     session_destroy();
 
-    header("Location: admin_login.php?timeout=1");
+    header("Location: login.php?timeout=1");
     exit;
 }
 

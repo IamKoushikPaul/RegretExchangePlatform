@@ -20,6 +20,23 @@ if (($_GET["blocked"] ?? "") === "1") {
     $error = "Your account has been blocked. Please contact the admin.";
 }
 
+// Shown when an admin was logged out for being away too long
+if (($_GET["timeout"] ?? "") === "1") {
+    $error = "You were logged out because you were away for a while. Please log in again.";
+}
+
+// Messages that come back from "Continue with Google"
+$googleMessages = [
+    "setup"  => "Google sign-in is not set up yet.",
+    "failed" => "Google sign-in did not work. Please try again.",
+    "csrf"   => "Your session expired. Please try again.",
+    "admin"  => "Admin accounts must log in with email and password.",
+];
+
+if (isset($_GET["google"], $googleMessages[$_GET["google"]])) {
+    $error = $googleMessages[$_GET["google"]];
+}
+
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
    
     $email = trim($_POST["email"] ?? "");
@@ -51,10 +68,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 && $user["status"] === "active"
                 && password_verify($password, $user["password"]);
 
-            if ($validLogin && $user["role"] === "admin") {
-                // Admins must use their own login page
-                $error = "Admin accounts must log in from the Admin Login page.";
-            } elseif ($validLogin) {
+            if ($validLogin) {
+                // Admins and normal users log in on this same page.
+                // The account decides what they can do afterwards.
                 login_clear_failures($conn, (int) $user["user_id"]);
                 session_regenerate_id(true);
 
@@ -274,13 +290,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         </button>
     </form>
 
+    <?php
+        $googleText = "continue_with";
+        require __DIR__ . "/includes/google_button.php";
+    ?>
+
     <p class="login-footer">
         Don't have an account?
         <a href="register.php">Create an account</a>
-    </p>
-
-    <p class="login-footer" style="margin-top: 8px; font-size: 13px;">
-        <a href="admin_login.php" style="color: #94a3b8;">Admin? Sign in here</a>
     </p>
 </main>
 

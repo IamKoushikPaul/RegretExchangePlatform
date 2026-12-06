@@ -53,6 +53,7 @@ $adminMenuLinks = [
 
 $adminIsOpen = str_starts_with($currentPage, "admin_") && $currentPage !== "admin_login.php";
 ?>
+<?php require_once __DIR__ . "/dark_mode.php"; ?>
 <link
     rel="stylesheet"
     href="css/inner-pages.css?v=<?= @filemtime(__DIR__ . "/../css/inner-pages.css") ?: 1 ?>"
@@ -85,8 +86,8 @@ $adminIsOpen = str_starts_with($currentPage, "admin_") && $currentPage !== "admi
         <?php endif; ?>
         <a class="<?= $active(["categories.php"]) ?>" href="categories.php">Categories</a>
         <a class="<?= $active(["regrets.php", "regret.php"]) ?>" href="regrets.php">Explore</a>
-        <?php if (!empty($showAbout)): ?>
-            <a href="#about">About</a>
+        <?php if (!isset($_SESSION["user_id"])): ?>
+            <a href="<?= !empty($showAbout) ? "#about" : "index.php#about" ?>">About</a>
         <?php endif; ?>
 
         <?php if (isset($_SESSION["user_id"])): ?>
@@ -214,5 +215,41 @@ $adminIsOpen = str_starts_with($currentPage, "admin_") && $currentPage !== "admi
                 setOpen(false);
             }
         });
+    })();
+
+    // About: highlight About (not Home) while the About section is on screen
+    (function () {
+        var about = document.getElementById("about");
+        var links = document.querySelectorAll("#main-nav a");
+        var aboutLink = null;
+        var homeLink = null;
+
+        links.forEach(function (a) {
+            var href = a.getAttribute("href") || "";
+            if (href === "#about" || href === "index.php#about") { aboutLink = a; }
+            if (href === "index.php") { homeLink = a; }
+        });
+
+        if (!about || !aboutLink || !homeLink) {
+            return;
+        }
+
+        function show(isAbout) {
+            aboutLink.classList.toggle("active", isAbout);
+            homeLink.classList.toggle("active", !isAbout);
+        }
+
+        aboutLink.addEventListener("click", function () { show(true); });
+        homeLink.addEventListener("click", function () { show(false); });
+
+        function check() {
+            var rect = about.getBoundingClientRect();
+            var mid = window.innerHeight * 0.4;
+            show(rect.top <= mid && rect.bottom > mid);
+        }
+
+        window.addEventListener("scroll", check, { passive: true });
+        window.addEventListener("load", check);
+        check();
     })();
 </script>
