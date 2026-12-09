@@ -5,7 +5,7 @@
    Change the colours in :root to re-colour the whole site.
    ========================================================= */
 
-@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap");
+/* Fonts are now loaded with <link> tags in includes/dark_mode.php (faster than @import, no layout jump) */
 
 /* ---------- 1. Colours, shadows, radius ---------- */
 :root {
@@ -365,6 +365,9 @@ textarea:focus {
 /* ---------- 9. Scroll bar ---------- */
 html {
     scrollbar-color: var(--primary-light) transparent;
+    /* Always keep room for the scroll bar, so the page never jumps sideways
+       when you go from a short page to a long one */
+    scrollbar-gutter: stable;
 }
 
 ::-webkit-scrollbar {
@@ -1958,7 +1961,8 @@ body .navbar nav > a.active:not(.nav-button) {
     box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.2),
                 0 6px 14px rgba(124, 58, 237, 0.12);
     color: #5b21b6;
-    font-weight: 700;
+    /* same weight as the other links, so the menu never changes width */
+    font-weight: 600;
 }
 
 /* Login / Logout */
@@ -2190,6 +2194,10 @@ html[data-theme="dark"] {
     --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
     --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.45);
     --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.55);
+    /* cards and tiles when the mouse is over them (they were turning white) */
+    --glass-bg-strong: #262033;
+    --glass-shadow-hover: 0 16px 40px rgba(0, 0, 0, 0.55),
+                          0 0 0 1px rgba(167, 139, 250, 0.25);
 }
 
 html[data-theme="dark"] body {
@@ -2321,6 +2329,27 @@ html[data-theme="dark"] .theme-switch.floating {
         align-self: center;
         margin: 6px 0 0;
     }
+}
+
+/* Medium screens: keep the whole top bar inside the screen, so clicking
+   a switch button can never scroll the page sideways */
+@media (min-width: 801px) and (max-width: 1120px) {
+    body .navbar {
+        padding-left: 24px;
+        padding-right: 24px;
+    }
+
+    .theme-switch button {
+        width: 28px;
+        height: 28px;
+    }
+}
+
+html {
+    overflow-x: clip;
+    /* Keep the scroll bar's space always reserved, so the page never jumps
+       sideways when a page loads and the scroll bar appears or disappears */
+    scrollbar-gutter: stable;
 }
 
 /* ---- Part B: dark versions of the light surfaces (auto-made) ---- */
@@ -3864,4 +3893,18 @@ html[data-theme="dark"] .error {
 html[data-theme="dark"] .dev-box {
     background: #635d1e;
     color: #eec495;
+}
+
+/* ---------- Dark mode: hovered cards and tiles stay dark ---------- */
+html[data-theme="dark"] .ui-card.hover:hover,
+html[data-theme="dark"] .stat-tile:hover,
+html[data-theme="dark"] .link-tile:hover,
+html[data-theme="dark"] .category-card:hover,
+html[data-theme="dark"] .regret-card:hover,
+html[data-theme="dark"] .my-regret-card:hover,
+html[data-theme="dark"] .person-card:hover {
+    background: #262033;
+    border-color: #5b4a86;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55),
+                0 0 0 1px rgba(167, 139, 250, 0.25);
 }

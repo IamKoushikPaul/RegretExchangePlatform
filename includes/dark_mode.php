@@ -7,7 +7,32 @@ if (defined("DARK_MODE_LOADED")) {
     return;
 }
 define("DARK_MODE_LOADED", true);
+
+// Prints the 3-button switch as normal HTML (so it is there from the first
+// paint and the menu never grows after the page loads). Call it inside <nav>.
+function render_theme_switch(): void
+{
+    $icons = [
+        "light"  => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+        "dark"   => '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+        "system" => '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    ];
+    $labels = ["light" => "Light mode", "dark" => "Dark mode", "system" => "System (auto)"];
+
+    echo '<div class="theme-switch" role="group" aria-label="Colour theme">';
+    foreach ($icons as $mode => $paths) {
+        echo '<button type="button" data-mode="' . $mode . '" title="' . $labels[$mode]
+            . '" aria-label="' . $labels[$mode] . '" aria-pressed="false">'
+            . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+            . $paths . '</svg></button>';
+    }
+    echo '</div>';
+}
 ?>
+<!-- Fonts: loaded in parallel with the page (not through @import inside theme.css) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=block">
 <script>
 (function () {
     var KEY = "regret-theme";
@@ -45,9 +70,33 @@ define("DARK_MODE_LOADED", true);
     };
     var LABELS = { light: "Light mode", dark: "Dark mode", system: "System (auto)" };
 
+    function bind(holder) {
+        holder.querySelectorAll("button").forEach(function (b) {
+            // A mouse click must not focus the button (the browser would scroll to it)
+            b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+            b.addEventListener("click", function () {
+                var mode = b.dataset.mode;
+                try { localStorage.setItem(KEY, mode); } catch (e) {}
+                root.classList.add("theme-anim");
+                apply(mode);
+                setTimeout(function () { root.classList.remove("theme-anim"); }, 450);
+            });
+        });
+    }
+
     function build() {
+        // The menu already contains the switch (printed by PHP): just wire it up
+        var existing = document.querySelector(".theme-switch");
+
+        if (existing) {
+            bind(existing);
+            apply(saved());
+            return;
+        }
+
+        // Pages without a menu (login, register ...): add a floating switch
         var holder = document.createElement("div");
-        holder.className = "theme-switch";
+        holder.className = "theme-switch floating";
         holder.setAttribute("role", "group");
         holder.setAttribute("aria-label", "Colour theme");
 
@@ -58,24 +107,11 @@ define("DARK_MODE_LOADED", true);
             b.title = LABELS[mode];
             b.setAttribute("aria-label", LABELS[mode]);
             b.innerHTML = ICONS[mode];
-            b.addEventListener("click", function () {
-                try { localStorage.setItem(KEY, mode); } catch (e) {}
-                root.classList.add("theme-anim");
-                apply(mode);
-                setTimeout(function () { root.classList.remove("theme-anim"); }, 450);
-            });
             holder.appendChild(b);
         });
 
-        var nav = document.getElementById("main-nav");
-
-        if (nav) {
-            nav.appendChild(holder);
-        } else {
-            holder.classList.add("floating");
-            document.body.appendChild(holder);
-        }
-
+        bind(holder);
+        document.body.appendChild(holder);
         apply(saved());
     }
 

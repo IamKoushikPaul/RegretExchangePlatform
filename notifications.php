@@ -3,6 +3,7 @@ session_start();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/notify.php";
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
@@ -81,8 +82,10 @@ $stmt->close();
 $totalCount = (int) $counts["total"];
 $unreadCount = (int) $counts["unread"];
 
+notify_ensure_link_column($conn);
+
 // The list (time is measured by the database, so the clock always matches)
-$sql = "SELECT notification_id, message, is_read, created_at,
+$sql = "SELECT notification_id, message, link, is_read, created_at,
                TIMESTAMPDIFF(SECOND, created_at, NOW()) AS seconds_ago
         FROM notifications
         WHERE user_id = ?";
@@ -286,6 +289,51 @@ function notification_type(string $message): array
             font-size: 13px;
         }
 
+        /* the whole card is the link (like Facebook) */
+        .notice.has-link { cursor: pointer; }
+
+        .notice-link {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .notice-link::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: 14px;
+        }
+
+        .notice-actions {
+            position: relative;
+            z-index: 2;
+        }
+
+        .notice-open {
+            position: relative;
+            z-index: 2;
+        }
+
+        .notice-link:hover {
+            color: #7c3aed;
+            text-decoration: underline;
+        }
+
+        .notice-open {
+            font-weight: 700;
+            color: #7c3aed;
+            text-decoration: none;
+        }
+
+        .notice-open:hover {
+            text-decoration: underline;
+        }
+
+        html[data-theme="dark"] .notice-link:hover,
+        html[data-theme="dark"] .notice-open {
+            color: #c4b5fd;
+        }
+
         .ui-tag.purple { background: #f3e8ff; color: #6b21a8; }
         .ui-tag.blue   { background: #dbeafe; color: #1d4ed8; }
 
@@ -389,18 +437,31 @@ function notification_type(string $message): array
                 <?php
                     $isRead = (int) $notification["is_read"] === 1;
                     [$typeName, $typeColor] = notification_type($notification["message"]);
+
+                    // Where this notification leads (old ones are guessed from the text)
+                    $hasLink = notify_is_linkable($notification["link"] ?? null, $notification["message"]);
+                    $openUrl = "notification_open.php?id=" . (int) $notification["notification_id"];
                 ?>
                 <article
-                    class="notice <?= $isRead ? "read" : "unread" ?> ui-in"
+                    class="notice <?= $isRead ? "read" : "unread" ?> <?= $hasLink ? "has-link" : "" ?> ui-in"
                     style="--d: <?= min($i, 8) * 0.05 + 0.15 ?>s;"
                 >
                     <span class="notice-dot"></span>
 
                     <div class="notice-body">
-                        <p><?= htmlspecialchars($notification["message"]) ?></p>
+                        <p>
+                            <?php if ($hasLink): ?>
+                                <a class="notice-link" href="<?= $openUrl ?>"><?= htmlspecialchars($notification["message"]) ?></a>
+                            <?php else: ?>
+                                <?= htmlspecialchars($notification["message"]) ?>
+                            <?php endif; ?>
+                        </p>
 
                         <div class="notice-meta">
                             <span class="ui-tag <?= $typeColor ?>"><?= $typeName ?></span>
+                            <?php if ($hasLink): ?>
+                                <a class="notice-open" href="<?= $openUrl ?>">View <span aria-hidden="true">&rarr;</span></a>
+                            <?php endif; ?>
                             <span title="<?= htmlspecialchars(date(
                                 "d M Y, h:i A",
                                 strtotime($notification["created_at"])

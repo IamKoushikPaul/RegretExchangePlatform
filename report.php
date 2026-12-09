@@ -132,6 +132,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 
 <body>
+<?php require __DIR__ . "/includes/page_bg.php"; ?>
+<?php require __DIR__ . "/includes/navbar.php"; ?>
 <div class="container">
 
     <a href="regret.php?id=<?= $regret_id ?>" class="back-link">

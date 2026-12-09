@@ -3,6 +3,7 @@ session_start();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/notify.php";
 
 if (!isset($_GET["id"]) || !ctype_digit($_GET["id"])) {
     header("Location: regrets.php");
@@ -69,6 +70,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $stmt->bind_param("iis", $regret_id, $user_id, $comment_text);
 
         if ($stmt->execute()) {
+            $new_comment_id = (int) $conn->insert_id;
             $stmt->close();
 
             // Tell the story owner (but not when they comment on their own story)
@@ -77,14 +79,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $notification_message =
                     $commenter_name . " commented on your regret story.";
 
-                $notify_stmt = $conn->prepare("
-                    INSERT INTO notifications (user_id, message)
-                    VALUES (?, ?)
-                ");
-                $owner_id = (int) $regret["user_id"];
-                $notify_stmt->bind_param("is", $owner_id, $notification_message);
-                $notify_stmt->execute();
-                $notify_stmt->close();
+                notify_user(
+                    $conn,
+                    (int) $regret["user_id"],
+                    $notification_message,
+                    "regret.php?id=" . $regret_id . "#comment-" . $new_comment_id
+                );
             }
 
             $conn->close();
@@ -511,6 +511,18 @@ $sections = [
             overflow-wrap: anywhere;
         }
 
+        /* the comment you came from (notification link) lights up */
+        .comment:target {
+            scroll-margin-top: 110px;
+            border-radius: 14px;
+            animation: commentFlash 2.6s ease;
+        }
+
+        @keyframes commentFlash {
+            0%, 60% { background: rgba(124, 58, 237, 0.16); box-shadow: 0 0 0 8px rgba(124, 58, 237, 0.16); }
+            100%    { background: transparent; box-shadow: 0 0 0 0 transparent; }
+        }
+
         .no-comments {
             padding: 26px 0 8px;
             text-align: center;
@@ -791,7 +803,7 @@ $sections = [
                 <?php if ($comment_count > 0): ?>
 
                     <?php while ($comment = $comments->fetch_assoc()): ?>
-                        <div class="comment">
+                        <div class="comment" id="comment-<?= (int) $comment["comment_id"] ?>">
                             <?= avatar_html(
                                 $comment["commenter_name"],
                                 $comment["commenter_picture"],

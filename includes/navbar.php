@@ -91,6 +91,7 @@ $adminIsOpen = str_starts_with($currentPage, "admin_") && $currentPage !== "admi
         <?php endif; ?>
 
         <?php if (isset($_SESSION["user_id"])): ?>
+            <a class="<?= $active(["feed.php"]) ?>" href="feed.php">Feed</a>
             <a class="<?= $active(["dashboard.php"]) ?>" href="dashboard.php">Dashboard</a>
             <a class="nav-notify <?= $active(["notifications.php"]) ?>" href="notifications.php">
                 Notifications<?php if ($unreadCount > 0): ?><span class="nav-badge"><?= $unreadCount > 99 ? "99+" : $unreadCount ?></span><?php endif; ?>
@@ -131,6 +132,8 @@ $adminIsOpen = str_starts_with($currentPage, "admin_") && $currentPage !== "admi
             <a class="nav-button" href="login.php">Login</a>
             <a class="nav-button register" href="register.php">Register</a>
         <?php endif; ?>
+
+        <?php render_theme_switch(); ?>
     </nav>
 </header>
 

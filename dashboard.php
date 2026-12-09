@@ -88,6 +88,7 @@ $statCards = [
 
 // Shortcut tiles
 $tiles = [
+    ["Community Feed",  "Photos, thoughts, likes and comments", "feed.php"],
     ["Explore Stories", "Read what others learned",       "regrets.php"],
     ["My Regrets",      "Edit or delete your stories",    "my_regrets.php"],
     ["My Profile",      "See your account details",       "profile.php"],

@@ -195,18 +195,7 @@ $categories = $conn->query("
 <body>
 <?php require __DIR__ . "/includes/page_bg.php"; ?>
 
-<header class="navbar">
-    <a class="logo" href="index.php">
-        Regret<span>Exchange</span>
-    </a>
-
-    <nav>
-        <a href="index.php">Home</a>
-        <a href="categories.php">Categories</a>
-        <a href="dashboard.php">Dashboard</a>
-        <a href="logout.php">Logout</a>
-    </nav>
-</header>
+<?php require __DIR__ . "/includes/navbar.php"; ?>
 
 <main class="create-container">
     <a href="my_regrets.php" class="back-link no-arrow">

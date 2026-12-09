@@ -3,6 +3,7 @@ session_start();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/notify.php";
 
 // JavaScript sends this header. Then we answer with JSON, not a redirect.
 $isAjax = ($_SERVER["HTTP_X_REQUESTED_WITH"] ?? "") === "XMLHttpRequest";
@@ -105,17 +106,12 @@ if ($already_supported) {
             $notification_message =
                 $supporter_name . " found your regret story helpful.";
 
-            $notify_stmt = $conn->prepare("
-                INSERT INTO notifications (user_id, message)
-                VALUES (?, ?)
-            ");
-            $notify_stmt->bind_param(
-                "is",
-                $owner["user_id"],
-                $notification_message
+            notify_user(
+                $conn,
+                (int) $owner["user_id"],
+                $notification_message,
+                "regret.php?id=" . $regret_id
             );
-            $notify_stmt->execute();
-            $notify_stmt->close();
         }
     } catch (mysqli_sql_exception $e) {
         // Double click: the support already exists, that is fine

@@ -34,21 +34,26 @@ $teamMembers = [
         "id"         => "41240202205",
         "email"      => "koushik2005paul@gmail.com",
         "photo"      => "images/team/member1.jpg",
+        "profile"    => "",   // optional: link to this person's profile (https://...)
     ],
     [
         "name"       => "Mustasim Fuad",
         "department" => "CSE",
         "id"         => "41240202317",
-        "email"      => "mustasimfuad@example.com",
+        "email"      => "mustasimfuad14@example.com",
         "photo"      => "images/team/member2.jpg",
+        "profile"    => "",   // optional: link to this person's profile (https://...)
     ],
 ];
 
 $advisors = [
     [
-        "name"  => "Advisor Name",
-        "email" => "advisor@example.com",
+        "name"  => "Md. Delwar Shahadat Deepu LECTURER",
+        "email" => "deepu@nub.ac.bd",
         "photo" => "images/advisors/advisor1.jpg",
+        // Put the advisor's profile link here (university page, LinkedIn, ...).
+        // While it is empty, no button is shown.
+        "profile" => "",
     ],
 ];
 
@@ -88,11 +93,21 @@ function person_card(array $person, int $index, string $badge): string
             . '<a href="mailto:' . $email . '">' . $email . '</a></li>';
     }
 
+    // Optional profile link (only normal http / https links are allowed)
+    $profileButton = "";
+    $profile = trim($person["profile"] ?? "");
+
+    if ($profile !== "" && preg_match('~^https?://~i', $profile)) {
+        $profileButton = '<a class="person-profile" href="' . htmlspecialchars($profile)
+            . '" target="_blank" rel="noopener noreferrer">View profile &rarr;</a>';
+    }
+
     return '<article class="person-card reveal" style="--d: ' . $delay . 's;">'
         . '<div class="person-avatar">' . $avatar . '</div>'
         . '<h3>' . $name . '</h3>'
         . '<span class="person-role">' . htmlspecialchars($badge) . '</span>'
         . '<ul class="person-info">' . $rows . '</ul>'
+        . $profileButton
         . '</article>';
 }
 
@@ -501,6 +516,188 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
         .about-visual .fb1 { top: 18px; left: 18px; }
         .about-visual .fb2 { bottom: 24px; right: 18px; animation-delay: 1s; }
 
+        /* ---- 6a. About: animated background, nicer text, illustrated scene ---- */
+        .about-section {
+            position: relative;
+            overflow: hidden;
+            isolation: isolate;
+        }
+
+        /* soft colour clouds that drift slowly behind everything */
+        .about-bg {
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .about-bg .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(60px);
+            opacity: 0.55;
+        }
+
+        .about-bg .o1 { width: 360px; height: 360px; left: -90px;  top: -80px;    background: #c4b5fd; animation: aboutDrift1 16s ease-in-out infinite; }
+        .about-bg .o2 { width: 320px; height: 320px; right: 8%;     bottom: -110px; background: #f0abfc; animation: aboutDrift2 19s ease-in-out infinite; }
+        .about-bg .o3 { width: 240px; height: 240px; left: 42%;     top: 30%;       background: #a5b4fc; opacity: 0.4; animation: aboutDrift3 22s ease-in-out infinite; }
+
+        /* tiny dots floating upward */
+        .about-bg .spark {
+            position: absolute;
+            bottom: -20px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(124, 58, 237, 0.35);
+            animation: aboutRise 12s linear infinite;
+        }
+
+        .about-bg .s1 { left: 6%;  animation-duration: 13s; }
+        .about-bg .s2 { left: 20%; width: 5px; height: 5px; animation-duration: 10s; animation-delay: 3s; }
+        .about-bg .s3 { left: 38%; animation-duration: 15s; animation-delay: 6s; }
+        .about-bg .s4 { left: 55%; width: 6px; height: 6px; animation-duration: 11s; animation-delay: 1s; }
+        .about-bg .s5 { left: 72%; animation-duration: 14s; animation-delay: 4s; }
+        .about-bg .s6 { left: 90%; width: 5px; height: 5px; animation-duration: 12s; animation-delay: 7s; }
+
+        @keyframes aboutDrift1 { 0%,100% { transform: translate(0,0); }      50% { transform: translate(70px, 50px); } }
+        @keyframes aboutDrift2 { 0%,100% { transform: translate(0,0); }      50% { transform: translate(-80px,-40px); } }
+        @keyframes aboutDrift3 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-50px, 40px) scale(1.2); } }
+        @keyframes aboutRise {
+            0%   { transform: translateY(0);       opacity: 0; }
+            15%  { opacity: 1; }
+            100% { transform: translateY(-460px);  opacity: 0; }
+        }
+
+        /* text */
+        .about-text h2 {
+            font-size: clamp(30px, 4vw, 44px);
+            line-height: 1.15;
+            margin: 6px 0 18px;
+        }
+
+        .about-text h2 .grad {
+            background: linear-gradient(90deg, #7c3aed, #c026d3, #7c3aed);
+            background-size: 200% 100%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            animation: aboutShine 6s linear infinite;
+        }
+
+        @keyframes aboutShine {
+            from { background-position: 0% 0; }
+            to   { background-position: 200% 0; }
+        }
+
+        .about-text .about-lead {
+            font-size: 17px;
+            line-height: 1.8;
+            color: #475569;
+            max-width: 540px;
+        }
+
+        .about-points {
+            list-style: none;
+            display: grid;
+            gap: 14px;
+            margin-top: 26px;
+            max-width: 540px;
+        }
+
+        .about-points li {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.65);
+            border: 1px solid rgba(124, 58, 237, 0.14);
+            box-shadow: 0 6px 18px rgba(124, 58, 237, 0.08);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .about-points li:hover {
+            transform: translateX(6px);
+            box-shadow: 0 10px 24px rgba(124, 58, 237, 0.16);
+        }
+
+        .about-points .pt-icon {
+            flex: none;
+            display: grid;
+            place-items: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #7c3aed, #c026d3);
+            font-size: 19px;
+        }
+
+        .about-points strong {
+            display: block;
+            font-size: 15px;
+            color: #1e1b3a;
+        }
+
+        .about-points span.pt-text {
+            display: block;
+            font-size: 14px;
+            line-height: 1.55;
+            color: #64748b;
+        }
+
+        /* illustrated scene (used when images/about.jpg is missing) */
+        .about-scene {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .about-visual { min-height: 380px; }
+
+        .scene-sun-glow { transform-origin: 470px 120px; animation: sceneGlow 5s ease-in-out infinite; }
+        .scene-cloud-a  { animation: sceneCloud 26s linear infinite; }
+        .scene-cloud-b  { animation: sceneCloud 38s linear infinite; animation-delay: -16s; }
+        .scene-stem     { stroke-dasharray: 150; stroke-dashoffset: 150; animation: sceneGrow 2.2s ease-out 0.4s forwards; }
+        .scene-plant    { transform-origin: 300px 330px; animation: sceneSway 6s ease-in-out 2.6s infinite; }
+        .scene-leaf-l   { transform-origin: 300px 262px; transform: scale(0); animation: sceneLeaf 1s cubic-bezier(.3,1.5,.5,1) 2s forwards; }
+        .scene-leaf-r   { transform-origin: 300px 250px; transform: scale(0); animation: sceneLeaf 1s cubic-bezier(.3,1.5,.5,1) 2.4s forwards; }
+        .scene-leaf-t   { transform-origin: 300px 232px; transform: scale(0); animation: sceneLeaf 1s cubic-bezier(.3,1.5,.5,1) 2.8s forwards; }
+        .scene-fly      { animation: sceneFly 9s ease-in-out infinite; }
+        .scene-fly.f2   { animation-duration: 11s; animation-delay: -4s; }
+        .scene-fly.f3   { animation-duration: 13s; animation-delay: -7s; }
+        .scene-twinkle  { animation: sceneTwinkle 3s ease-in-out infinite; }
+        .scene-twinkle.t2 { animation-delay: 1s; }
+        .scene-twinkle.t3 { animation-delay: 2s; }
+
+        @keyframes sceneGlow    { 0%,100% { transform: scale(1);   opacity: 0.55; } 50% { transform: scale(1.18); opacity: 0.85; } }
+        @keyframes sceneCloud   { from { transform: translateX(-160px); } to { transform: translateX(700px); } }
+        @keyframes sceneGrow    { to { stroke-dashoffset: 0; } }
+        @keyframes sceneLeaf    { to { transform: scale(1); } }
+        @keyframes sceneSway    { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+        @keyframes sceneFly     { 0%,100% { transform: translate(0,0); opacity: 0.4; } 50% { transform: translate(24px,-34px); opacity: 1; } }
+        @keyframes sceneTwinkle { 0%,100% { opacity: 0.15; } 50% { opacity: 1; } }
+
+        html[data-theme="dark"] .about-bg .orb { opacity: 0.22; }
+        html[data-theme="dark"] .about-text .about-lead { color: #a097b4; }
+        html[data-theme="dark"] .about-points li { background: rgba(27, 23, 36, 0.7); border-color: #3b334d; }
+        html[data-theme="dark"] .about-points strong { color: #ece8f7; }
+        html[data-theme="dark"] .about-points span.pt-text { color: #a097b4; }
+
+        @media (max-width: 800px) {
+            .about-visual { min-height: 300px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .about-bg .orb, .about-bg .spark, .about-text h2 .grad,
+            .about-scene * { animation: none !important; }
+            .about-bg .spark { display: none; }
+            .scene-stem { stroke-dashoffset: 0; }
+            .scene-leaf-l, .scene-leaf-r, .scene-leaf-t { transform: scale(1); }
+        }
+
         /* =========================================================
            6b. PEOPLE: team and advisors (name, role, details, photo)
            ========================================================= */
@@ -619,40 +816,239 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
             text-decoration: underline;
         }
 
+        /* "View profile" button under the details */
+        .person-profile {
+            display: inline-block;
+            margin-top: 16px;
+            padding: 10px 24px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #7c3aed, #a855f7);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            box-shadow: 0 8px 18px rgba(124, 58, 237, 0.3);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .person-profile:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 14px 26px rgba(124, 58, 237, 0.42);
+        }
+
         /* =========================================================
            7. CALL TO ACTION BANNER
            ========================================================= */
         .cta-section {
+            position: relative;
+            overflow: hidden;
+            isolation: isolate;
             margin: 0 7% 75px;
-            padding: 55px 25px;
+            padding: 80px 25px;
             text-align: center;
-            border-radius: 22px;
+            border-radius: 28px;
             color: #ffffff;
-            background: linear-gradient(120deg, #6d28d9, #7c3aed, #c026d3, #6d28d9);
+            background: linear-gradient(120deg, #4c1d95, #7c3aed, #c026d3, #6d28d9);
             background-size: 300% 300%;
             animation: heroGradient 12s ease infinite;
+            box-shadow: 0 30px 60px rgba(91, 33, 182, 0.35);
+        }
+
+        /* slowly turning beam of light behind the content */
+        .cta-section::before {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 900px;
+            height: 900px;
+            margin: -450px 0 0 -450px;
+            z-index: -2;
+            background: conic-gradient(from 0deg,
+                transparent 0deg, rgba(255, 255, 255, 0.18) 40deg, transparent 90deg,
+                transparent 180deg, rgba(255, 192, 255, 0.18) 220deg, transparent 270deg);
+            animation: ctaSpin 22s linear infinite;
+        }
+
+        /* thin glowing frame */
+        .cta-section::after {
+            content: "";
+            position: absolute;
+            inset: 10px;
+            z-index: -1;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            pointer-events: none;
+        }
+
+        .cta-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+
+        .cta-bg .glow {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(50px);
+        }
+
+        .cta-bg .g1 { width: 280px; height: 280px; left: -60px;  top: -70px;    background: rgba(244, 114, 182, 0.55); animation: aboutDrift1 14s ease-in-out infinite; }
+        .cta-bg .g2 { width: 300px; height: 300px; right: -70px; bottom: -90px; background: rgba(129, 140, 248, 0.55); animation: aboutDrift2 17s ease-in-out infinite; }
+
+        /* outlined rings that breathe */
+        .cta-bg .ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            animation: ctaRing 6s ease-in-out infinite;
+        }
+
+        .cta-bg .r1 { width: 90px;  height: 90px;  left: 8%;  bottom: 18%; }
+        .cta-bg .r2 { width: 60px;  height: 60px;  right: 11%; top: 16%;   animation-delay: 2s; }
+        .cta-bg .r3 { width: 130px; height: 130px; right: 20%; bottom: -40px; animation-delay: 4s; border-width: 1px; }
+
+        /* four-point twinkling stars */
+        .cta-bg .star {
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            background: #ffffff;
+            clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+            animation: ctaTwinkle 3.2s ease-in-out infinite;
+        }
+
+        .cta-bg .st1 { left: 14%;  top: 22%; }
+        .cta-bg .st2 { left: 30%;  top: 70%; width: 12px; height: 12px; animation-delay: 1s; }
+        .cta-bg .st3 { right: 26%; top: 24%; width: 14px; height: 14px; animation-delay: 1.8s; }
+        .cta-bg .st4 { right: 9%;  top: 56%; animation-delay: 0.6s; }
+        .cta-bg .st5 { left: 6%;   top: 56%; width: 10px; height: 10px; animation-delay: 2.4s; }
+
+        /* confetti dots rising */
+        .cta-bg .dot {
+            position: absolute;
+            bottom: -16px;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.7);
+            animation: aboutRise 9s linear infinite;
+        }
+
+        .cta-bg .d1 { left: 12%; animation-duration: 10s; }
+        .cta-bg .d2 { left: 27%; width: 5px; height: 5px; animation-duration: 8s;  animation-delay: 2s; }
+        .cta-bg .d3 { left: 44%; animation-duration: 11s; animation-delay: 4s; }
+        .cta-bg .d4 { left: 61%; width: 5px; height: 5px; animation-duration: 9s;  animation-delay: 1s; }
+        .cta-bg .d5 { left: 78%; animation-duration: 12s; animation-delay: 5s; }
+        .cta-bg .d6 { left: 92%; width: 6px; height: 6px; animation-duration: 10s; animation-delay: 3s; }
+
+        .cta-section .cta-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 18px;
+            padding: 7px 16px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            -webkit-backdrop-filter: blur(6px);
+            backdrop-filter: blur(6px);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            opacity: 1;
         }
 
         .cta-section h2 {
-            font-size: 32px;
-            margin-bottom: 10px;
+            font-size: clamp(30px, 4.6vw, 50px);
+            line-height: 1.12;
+            margin-bottom: 14px;
+            text-shadow: 0 6px 24px rgba(40, 10, 90, 0.35);
+        }
+
+        .cta-section h2 .hl {
+            background: linear-gradient(90deg, #fde68a, #fbcfe8, #fde68a);
+            background-size: 200% 100%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            text-shadow: none;
+            animation: aboutShine 5s linear infinite;
         }
 
         .cta-section p {
             max-width: 560px;
-            margin: 0 auto 24px;
-            opacity: 0.92;
+            margin: 0 auto 32px;
+            font-size: 18px;
+            line-height: 1.7;
+            opacity: 0.94;
         }
 
         .cta-section .button {
+            position: relative;
+            overflow: hidden;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 34px;
+            border-radius: 999px;
             background: #ffffff;
             color: #5b21b6;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            font-size: 17px;
+            font-weight: 700;
+            animation: ctaPulse 2.6s ease-out infinite;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        /* light that sweeps across the button */
+        .cta-section .button::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -80%;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(100deg, transparent, rgba(167, 139, 250, 0.45), transparent);
+            transform: skewX(-20deg);
+            animation: ctaSweep 3.4s ease-in-out infinite;
+        }
+
+        .cta-section .button .arrow {
+            display: inline-block;
+            transition: transform 0.25s ease;
+            animation: ctaNudge 1.6s ease-in-out infinite;
         }
 
         .cta-section .button:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25);
+            transform: translateY(-4px) scale(1.04);
+            box-shadow: 0 16px 34px rgba(30, 10, 80, 0.4);
+        }
+
+        .cta-section .button:hover .arrow { animation: none; transform: translateX(6px); }
+
+        .cta-section .cta-note {
+            margin: 22px auto 0;
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        @keyframes ctaSpin    { to { transform: rotate(360deg); } }
+        @keyframes ctaRing    { 0%,100% { transform: scale(1); opacity: 0.5; } 50% { transform: scale(1.35); opacity: 1; } }
+        @keyframes ctaTwinkle { 0%,100% { transform: scale(0.4) rotate(0deg); opacity: 0.25; } 50% { transform: scale(1.1) rotate(45deg); opacity: 1; } }
+        @keyframes ctaPulse   { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); } 70%,100% { box-shadow: 0 0 0 22px rgba(255, 255, 255, 0); } }
+        @keyframes ctaSweep   { 0%,55% { left: -80%; } 100% { left: 140%; } }
+        @keyframes ctaNudge   { 0%,100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
+
+        @media (max-width: 600px) {
+            .cta-section { padding: 60px 20px; }
+            .cta-bg .r3 { display: none; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .cta-section::before,
+            .cta-bg *,
+            .cta-section h2 .hl,
+            .cta-section .button,
+            .cta-section .button::before,
+            .cta-section .button .arrow { animation: none !important; }
+            .cta-bg .dot { display: none; }
         }
 
         /* =========================================================
@@ -876,14 +1272,51 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
 
     <!-- ===================== ABOUT ===================== -->
     <section class="about-section" id="about">
+        <!-- animated background -->
+        <div class="about-bg" aria-hidden="true">
+            <span class="orb o1"></span>
+            <span class="orb o2"></span>
+            <span class="orb o3"></span>
+            <span class="spark s1"></span>
+            <span class="spark s2"></span>
+            <span class="spark s3"></span>
+            <span class="spark s4"></span>
+            <span class="spark s5"></span>
+            <span class="spark s6"></span>
+        </div>
+
         <div class="about-text reveal">
             <p class="eyebrow">WHY REGRET EXCHANGE?</p>
-            <h2>Turn Regret Into Wisdom</h2>
-            <p>
-                Every experience can teach us something.
-                By sharing what we learned, we can help others
-                make better decisions and grow together.
+            <h2>Turn Regret Into <span class="grad">Wisdom</span></h2>
+            <p class="about-lead">
+                Everyone carries a few “I wish I had known” moments.
+                Here, those moments become lessons. Share what life taught you
+                the hard way, and help someone else make a better choice.
             </p>
+
+            <ul class="about-points">
+                <li>
+                    <span class="pt-icon" aria-hidden="true">✍️</span>
+                    <div>
+                        <strong>Share your story</strong>
+                        <span class="pt-text">Write what happened and what you learned, in your own words.</span>
+                    </div>
+                </li>
+                <li>
+                    <span class="pt-icon" aria-hidden="true">💡</span>
+                    <div>
+                        <strong>Learn from others</strong>
+                        <span class="pt-text">Read real experiences before you face the same decision.</span>
+                    </div>
+                </li>
+                <li>
+                    <span class="pt-icon" aria-hidden="true">🌱</span>
+                    <div>
+                        <strong>Grow together</strong>
+                        <span class="pt-text">Support each other and turn every mistake into progress.</span>
+                    </div>
+                </li>
+            </ul>
         </div>
 
         <div class="about-visual reveal" style="--d: 0.15s;">
@@ -893,7 +1326,80 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
                     alt="People sharing their experiences"
                 >
             <?php else: ?>
-                <span class="about-emoji">🌱</span>
+                <svg class="about-scene" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A small plant growing on a hill at sunrise">
+                    <defs>
+                        <linearGradient id="scSky" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0"   stop-color="#6d28d9"/>
+                            <stop offset="0.5" stop-color="#c084fc"/>
+                            <stop offset="1"   stop-color="#fbcfe8"/>
+                        </linearGradient>
+                        <radialGradient id="scSun" cx="0.5" cy="0.5" r="0.5">
+                            <stop offset="0"   stop-color="#fff7d6"/>
+                            <stop offset="0.5" stop-color="#fde68a" stop-opacity="0.8"/>
+                            <stop offset="1"   stop-color="#fde68a" stop-opacity="0"/>
+                        </radialGradient>
+                        <linearGradient id="scHill1" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#8b5cf6"/>
+                            <stop offset="1" stop-color="#6d28d9"/>
+                        </linearGradient>
+                        <linearGradient id="scHill2" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#34d399"/>
+                            <stop offset="1" stop-color="#059669"/>
+                        </linearGradient>
+                        <linearGradient id="scHill3" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#22c55e"/>
+                            <stop offset="1" stop-color="#15803d"/>
+                        </linearGradient>
+                        <linearGradient id="scLeaf" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0" stop-color="#bef264"/>
+                            <stop offset="1" stop-color="#4ade80"/>
+                        </linearGradient>
+                    </defs>
+
+                    <rect width="600" height="420" fill="url(#scSky)"/>
+
+                    <!-- sun -->
+                    <g class="scene-sun-glow"><circle cx="470" cy="120" r="110" fill="url(#scSun)"/></g>
+                    <circle cx="470" cy="120" r="34" fill="#fff7d6"/>
+
+                    <!-- stars -->
+                    <g fill="#ffffff">
+                        <circle class="scene-twinkle"    cx="90"  cy="60"  r="2.4"/>
+                        <circle class="scene-twinkle t2" cx="200" cy="110" r="1.8"/>
+                        <circle class="scene-twinkle t3" cx="330" cy="50"  r="2.2"/>
+                        <circle class="scene-twinkle t2" cx="140" cy="170" r="1.6"/>
+                    </g>
+
+                    <!-- clouds -->
+                    <g class="scene-cloud-a" fill="#ffffff" opacity="0.75">
+                        <ellipse cx="0" cy="90" rx="46" ry="14"/><ellipse cx="22" cy="80" rx="28" ry="14"/><ellipse cx="-20" cy="82" rx="22" ry="11"/>
+                    </g>
+                    <g class="scene-cloud-b" fill="#ffffff" opacity="0.55">
+                        <ellipse cx="0" cy="150" rx="38" ry="11"/><ellipse cx="18" cy="141" rx="22" ry="11"/>
+                    </g>
+
+                    <!-- hills -->
+                    <path d="M0 290 Q120 215 250 270 T 600 245 V420 H0Z" fill="url(#scHill1)" opacity="0.9"/>
+                    <path d="M0 330 Q150 270 300 315 T 600 295 V420 H0Z" fill="url(#scHill2)"/>
+                    <path d="M0 372 Q160 322 320 352 T 600 340 V420 H0Z" fill="url(#scHill3)"/>
+
+                    <!-- plant -->
+                    <g class="scene-plant">
+                        <ellipse cx="300" cy="334" rx="46" ry="9" fill="#14532d" opacity="0.35"/>
+                        <path class="scene-stem" d="M300 334 C 300 300, 301 270, 300 236" fill="none" stroke="#65a30d" stroke-width="7" stroke-linecap="round"/>
+                        <path class="scene-leaf-l" d="M299 266 C 262 270, 240 246, 236 224 C 268 220, 296 238, 299 266Z" fill="url(#scLeaf)"/>
+                        <path class="scene-leaf-r" d="M301 252 C 338 256, 362 232, 366 208 C 332 206, 304 224, 301 252Z" fill="url(#scLeaf)"/>
+                        <path class="scene-leaf-t" d="M300 236 C 288 214, 292 192, 300 176 C 310 192, 312 214, 300 236Z" fill="url(#scLeaf)"/>
+                    </g>
+
+                    <!-- fireflies -->
+                    <g fill="#fef08a">
+                        <circle class="scene-fly"    cx="180" cy="300" r="3.4"/>
+                        <circle class="scene-fly f2" cx="420" cy="290" r="3"/>
+                        <circle class="scene-fly f3" cx="360" cy="330" r="2.6"/>
+                        <circle class="scene-fly f2" cx="120" cy="340" r="2.4"/>
+                    </g>
+                </svg>
             <?php endif; ?>
 
             <span class="float-badge fb1">Learn</span>
@@ -936,9 +1442,32 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
 
     <!-- ===================== CALL TO ACTION ===================== -->
     <section class="cta-section reveal">
-        <h2>Got a lesson to share?</h2>
+        <div class="cta-bg" aria-hidden="true">
+            <span class="glow g1"></span>
+            <span class="glow g2"></span>
+            <span class="ring r1"></span>
+            <span class="ring r2"></span>
+            <span class="ring r3"></span>
+            <span class="star st1"></span>
+            <span class="star st2"></span>
+            <span class="star st3"></span>
+            <span class="star st4"></span>
+            <span class="star st5"></span>
+            <span class="dot d1"></span>
+            <span class="dot d2"></span>
+            <span class="dot d3"></span>
+            <span class="dot d4"></span>
+            <span class="dot d5"></span>
+            <span class="dot d6"></span>
+        </div>
+
+        <p class="cta-eyebrow">✨ YOUR TURN</p>
+        <h2>Got a lesson <span class="hl">to share?</span></h2>
         <p>Your story could save someone from the same mistake.</p>
-        <a href="<?= $shareLink ?>" class="button">Share Your Regret</a>
+        <a href="<?= $shareLink ?>" class="button">
+            Share Your Regret <span class="arrow" aria-hidden="true">→</span>
+        </a>
+        <p class="cta-note">One honest story can change someone’s next decision.</p>
     </section>
 
 </main>
