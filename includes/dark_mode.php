@@ -48,7 +48,8 @@ function render_theme_switch(): void
         root.setAttribute("data-theme", dark ? "dark" : "light");
         root.setAttribute("data-theme-mode", mode);
 
-        document.querySelectorAll(".theme-switch button").forEach(function (b) {
+        // (the English / Bangla switch looks the same but is not the theme switch)
+        document.querySelectorAll(".theme-switch:not(.lang-switch) button").forEach(function (b) {
             b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false");
         });
     }
@@ -86,7 +87,7 @@ function render_theme_switch(): void
 
     function build() {
         // The menu already contains the switch (printed by PHP): just wire it up
-        var existing = document.querySelector(".theme-switch");
+        var existing = document.querySelector(".theme-switch:not(.lang-switch)");
 
         if (existing) {
             bind(existing);
