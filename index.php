@@ -34,7 +34,7 @@ $teamMembers = [
         "id"         => "41240202205",
         "email"      => "koushik2005paul@gmail.com",
         "photo"      => "images/team/member1.jpg",
-        "profile"    => "",   // optional: link to this person's profile (https://...)
+        "profile"    => "https://www.linkedin.com/in/imkoushikpaul2005/",   // optional: link to this person's profile (https://...)
     ],
     [
         "name"       => "Mustasim Fuad",
@@ -42,7 +42,7 @@ $teamMembers = [
         "id"         => "41240202317",
         "email"      => "mustasimfuad14@example.com",
         "photo"      => "images/team/member2.jpg",
-        "profile"    => "",   // optional: link to this person's profile (https://...)
+        "profile"    => "https://www.linkedin.com/in/mustasimfuad2005/",   // optional: link to this person's profile (https://...)
     ],
 ];
 
@@ -53,7 +53,7 @@ $advisors = [
         "photo" => "images/advisors/advisor1.jpg",
         // Put the advisor's profile link here (university page, LinkedIn, ...).
         // While it is empty, no button is shown.
-        "profile" => "",
+        "profile" => "https://nub.ac.bd/academics/faculty/2f9fee77-e1db-4baa-a4c9-85f47693c6c9",
     ],
 ];
 
