@@ -149,6 +149,7 @@ $shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Regret Exchange | Learn and Grow</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <!-- Turn on scroll animations only when JavaScript works -->

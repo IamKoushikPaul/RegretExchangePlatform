@@ -10,6 +10,6 @@
 
 define("MAIL_HOST", "smtp.gmail.com");
 define("MAIL_PORT", 587);
-define("MAIL_USERNAME", "koushikpaul010@gmail.com");       // your Gmail address, e.g. yourname@gmail.com
-define("MAIL_PASSWORD", "cyfb orbm qvci iboo");       // your 16-letter Google App Password
+define("MAIL_USERNAME", "regretexchange@gmail.com");       // your Gmail address, e.g. yourname@gmail.com
+define("MAIL_PASSWORD", "hvbc grhv fife kuuy");       // your 16-letter Google App Password
 define("MAIL_FROM_NAME", "Regret Exchange Platform"); // the name that will appear in the "From" field

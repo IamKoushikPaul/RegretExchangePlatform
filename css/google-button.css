@@ -25,9 +25,63 @@
 
 /* The real button is drawn by Google inside this box */
 #google-button {
+    position: relative;
+    height: 44px;
+}
+
+/* Looks like Google's button and takes the same space, so the page does
+   not move when the real button arrives */
+.google-placeholder {
+    position: absolute;
+    top: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 400px;
+    height: 40px;
+    padding: 0 12px 0 40px;
+    border: 1px solid #dadce0;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #3c4043;
+    font-family: "Google Sans", Roboto, Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.25px;
+    opacity: 1;
+    transition: opacity 0.15s ease;
+    pointer-events: none;
+}
+
+.google-placeholder svg {
+    position: absolute;
+    left: 12px;
+    width: 18px;
+    height: 18px;
+}
+
+/* The real button sits on top, invisible until Google has drawn it */
+#google-real {
+    position: absolute;
+    top: 2px;
+    left: 0;
+    right: 0;
     display: flex;
     justify-content: center;
-    min-height: 44px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+#google-button.google-ready #google-real {
+    opacity: 1;
+}
+
+#google-button.google-ready .google-placeholder {
+    opacity: 0;
 }
 
 /* Shown only while Google is not set up */

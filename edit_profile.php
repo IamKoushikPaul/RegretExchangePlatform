@@ -499,6 +499,28 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
 
         .ep-actions .ep-btn { min-width: 150px; padding: 13px 26px; font-size: 15.5px; }
 
+        .ep-danger {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-top: 22px;
+            padding: 16px 18px;
+            border: 1px solid #fecdd3;
+            border-radius: 14px;
+            background: #fff7f8;
+        }
+
+        .ep-danger strong { color: #9f1239; }
+
+        .ep-danger p {
+            margin: 4px 0 0;
+            color: #6b6785;
+            font-size: 14px;
+            max-width: 460px;
+        }
+
         @media (max-width: 860px) {
             .ep-layout { grid-template-columns: 1fr; }
             .ep-side { position: static; }
@@ -646,6 +668,16 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
                 <div class="ep-actions">
                     <button type="submit" class="ep-btn primary">Save Changes</button>
                     <a href="profile.php" class="ep-btn soft">Cancel</a>
+                </div>
+
+                <div class="ep-divider"></div>
+
+                <div class="ep-danger">
+                    <div>
+                        <strong>Delete account</strong>
+                        <p>Permanently remove your account and everything you shared. This cannot be undone.</p>
+                    </div>
+                    <a href="delete_account.php" class="ep-btn danger">Delete my account</a>
                 </div>
             </section>
 

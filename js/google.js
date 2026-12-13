@@ -60,8 +60,9 @@
         });
 
         var width = Math.max(200, Math.min(400, holder.parentElement.clientWidth || 320));
+        var target = document.getElementById("google-real") || holder;
 
-        google.accounts.id.renderButton(holder, {
+        google.accounts.id.renderButton(target, {
             type: "standard",
             theme: "outline",
             size: "large",
@@ -70,6 +71,27 @@
             logo_alignment: "left",
             width: width
         });
+
+        // Swap the temporary button for the real one only when it is drawn
+        var shown = false;
+
+        function showReal() {
+            if (!shown) {
+                shown = true;
+                holder.classList.add("google-ready");
+            }
+        }
+
+        var frame = target.querySelector("iframe");
+
+        if (frame) {
+            frame.addEventListener("load", function () {
+                setTimeout(showReal, 60);
+            });
+        }
+
+        // Safety: never leave the temporary button for long
+        setTimeout(showReal, frame ? 1200 : 250);
     }
 
     start();

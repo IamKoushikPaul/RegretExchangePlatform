@@ -1,0 +1,54 @@
+/* English / Bangla switch.
+   It copies the look of the dark mode switch (.theme-switch in theme.css),
+   only the buttons hold letters instead of icons. */
+
+.theme-switch.lang-switch button {
+    width: auto;
+    min-width: 36px;
+    padding: 0 11px;
+    border-radius: 999px;
+    font-family: "Poppins", "Hind Siliguri", sans-serif;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+/* Bangla letters look smaller than English ones at the same size */
+.theme-switch.lang-switch button[data-lang="bn"] {
+    font-size: 14px;
+}
+
+/* Pages without a menu (login, register ...): sits left of the theme switch */
+.theme-switch.lang-switch.floating {
+    right: 134px;
+}
+
+@media (min-width: 801px) and (max-width: 1120px) {
+    .theme-switch.lang-switch button {
+        height: 28px;
+        padding: 0 9px;
+    }
+}
+
+/* ---- Bangla text ----
+   Poppins has no Bangla letters, so the browser would pick any font.
+   Hind Siliguri (already loaded for the site) looks clean and readable. */
+html.lang-bn body,
+html.lang-bn button,
+html.lang-bn input,
+html.lang-bn textarea,
+html.lang-bn select,
+html.lang-bn :where(h1, h2, h3, h4, h5, h6, p, a, span, div, li, label, small,
+                    strong, em, td, th, blockquote) {
+    font-family: "Hind Siliguri", "Poppins", sans-serif !important;
+    letter-spacing: 0 !important;
+}
+
+/* The name of the site and the switch keep their own look */
+html.lang-bn .logo,
+html.lang-bn .logo *,
+html.lang-bn .auth-brand,
+html.lang-bn .auth-brand *,
+html.lang-bn .lang-switch button {
+    font-family: "Poppins", "Hind Siliguri", sans-serif !important;
+}

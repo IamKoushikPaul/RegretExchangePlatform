@@ -9,7 +9,7 @@ if (isset($_SESSION["user_id"])) {
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
-require_once __DIR__ . "/includes/send_mail.php";
+require_once __DIR__ . "/includes/reset_code.php";
 
 $email = "";
 $error = "";
@@ -22,62 +22,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = "Please enter a valid email address.";
     } else {
-        $stmt = $conn->prepare("
-            SELECT user_id, name, status,
-                   (reset_token_hash IS NOT NULL
-                    AND reset_expires > DATE_ADD(NOW(), INTERVAL 9 MINUTE))
-                       AS recently_sent
-            FROM users
-            WHERE email = ?
-            LIMIT 1
-        ");
-        $stmt->bind_param("s", $email);
-        $stmt->execute();
-        $user = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-
-        unset($_SESSION["dev_code"]);
-
-        // Send a code only to active accounts, and not more than once
-        // a minute (recently_sent protects the inbox from spam)
-        if ($user && $user["status"] === "active" && !$user["recently_sent"]) {
-            $code = str_pad((string) random_int(0, 999999), 6, "0", STR_PAD_LEFT);
-            $userId = (int) $user["user_id"];
-
-            // Only a hash of the code is stored in the database
-            $codeHash = hash_hmac("sha256", $code, (string) $userId);
-
-            $stmt = $conn->prepare("
-                UPDATE users
-                SET reset_token_hash = ?,
-                    reset_expires = DATE_ADD(NOW(), INTERVAL 10 MINUTE),
-                    reset_attempts = 0
-                WHERE user_id = ?
-            ");
-            $stmt->bind_param("si", $codeHash, $userId);
-            $stmt->execute();
-            $stmt->close();
-
-            $sent = send_email(
-                $email,
-                "Your Regret Exchange verification code",
-                "Hello " . $user["name"] . ",\n\n"
-                . "Your password reset code is: " . $code . "\n\n"
-                . "This code works for 10 minutes.\n"
-                . "If you did not ask for this, you can ignore this email."
-            );
-
-            // On your own computer, show the code if email is not set up
-            $isLocal = in_array(
-                $_SERVER["REMOTE_ADDR"] ?? "",
-                ["127.0.0.1", "::1"],
-                true
-            );
-
-            if (!$sent && $isLocal) {
-                $_SESSION["dev_code"] = $code;
-            }
-        }
+        send_reset_code($conn, $email);
 
         // Same result whether or not the email exists
         $_SESSION["reset_email"] = $email;

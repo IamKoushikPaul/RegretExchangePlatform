@@ -54,6 +54,19 @@ $adminMenuLinks = [
 $adminIsOpen = str_starts_with($currentPage, "admin_") && $currentPage !== "admin_login.php";
 ?>
 <?php require_once __DIR__ . "/dark_mode.php"; ?>
+<?php
+// English / Bangla switch. If its file is missing, the page still works
+// (just without the switch) instead of stopping with a blank screen.
+if (is_file(__DIR__ . "/lang_switch.php")) {
+    require_once __DIR__ . "/lang_switch.php";
+}
+
+if (!function_exists("render_lang_switch")) {
+    function render_lang_switch(): void
+    {
+    }
+}
+?>
 <link
     rel="stylesheet"
     href="css/inner-pages.css?v=<?= @filemtime(__DIR__ . "/../css/inner-pages.css") ?: 1 ?>"
@@ -133,6 +146,7 @@ $adminIsOpen = str_starts_with($currentPage, "admin_") && $currentPage !== "admi
             <a class="nav-button register" href="register.php">Register</a>
         <?php endif; ?>
 
+        <?php render_lang_switch(); ?>
         <?php render_theme_switch(); ?>
     </nav>
 </header>

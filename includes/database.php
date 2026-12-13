@@ -1,9 +1,9 @@
 <?php
 
-$host = "localhost";
-$username = "root";
-$password = "";
-$database = "regret_exchange";
+$host = "sql313.infinityfree.com";
+$username = "if0_43666513";
+$password = "KoushikNuBRe05";
+$database = "if0_43666513_regret_exchange";
 
 $conn = new mysqli(
     $host,

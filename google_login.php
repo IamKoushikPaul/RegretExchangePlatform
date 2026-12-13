@@ -11,6 +11,7 @@ require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/includes/google_config.php";
 require_once __DIR__ . "/includes/login_guard.php";
+require_once __DIR__ . "/includes/send_mail.php";
 
 function google_fail(string $code): void
 {
@@ -135,6 +136,7 @@ if (!$user) {
     // New person: create the account. The password is a long random one
     // nobody knows (they can set their own with "Forgot password?").
     $randomPassword = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+    $newAccount = false;
 
     try {
         $stmt = $conn->prepare("
@@ -144,12 +146,18 @@ if (!$user) {
         $stmt->bind_param("sss", $name, $email, $randomPassword);
         $stmt->execute();
         $stmt->close();
+        $newAccount = true;
     } catch (mysqli_sql_exception $e) {
         // Someone created the same account a moment ago: just use it
         if ($e->getCode() !== 1062) {
             error_log("Google sign-in: could not create user: " . $e->getMessage());
             google_fail("failed");
         }
+    }
+
+    // Welcome email for a brand-new account (a failure here is ignored)
+    if ($newAccount) {
+        send_welcome_email($email, $name);
     }
 
     $user = find_user($conn, $email);

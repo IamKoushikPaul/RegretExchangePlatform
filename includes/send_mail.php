@@ -28,9 +28,11 @@ function send_email(string $to, string $subject, string $body): bool
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
         $mail->Port       = MAIL_PORT;
         $mail->CharSet    = "UTF-8";
+        $mail->Timeout    = 15; // do not make the page wait for minutes
 
         $mail->setFrom(MAIL_USERNAME, MAIL_FROM_NAME);
         $mail->addAddress($to);
+        $mail->addReplyTo(MAIL_USERNAME, MAIL_FROM_NAME);
 
         $mail->Subject = $subject;
         $mail->Body    = $body;
@@ -42,4 +44,23 @@ function send_email(string $to, string $subject, string $body): bool
         error_log("Mail error: " . $e->getMessage());
         return false;
     }
+}
+
+/**
+ * Tell a new member that the account was created.
+ * Failure here must never stop the sign-up, so the result can be ignored.
+ */
+function send_welcome_email(string $to, string $name): bool
+{
+    return send_email(
+        $to,
+        "Welcome to Regret Exchange",
+        "Hello " . $name . ",\n\n"
+        . "Your Regret Exchange account has been created successfully.\n\n"
+        . "Your account email: " . $to . "\n\n"
+        . "You can now log in, share your regrets and read other people's stories.\n\n"
+        . "If you did not create this account, please ignore this email "
+        . "or contact our support team.\n\n"
+        . "Regret Exchange Team"
+    );
 }

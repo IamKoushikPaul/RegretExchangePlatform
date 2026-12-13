@@ -7,6 +7,7 @@ if (isset($_SESSION["user_id"])) {
     exit;
 }
 require_once __DIR__ . "/includes/database.php";
+require_once __DIR__ . "/includes/send_mail.php";
 
 // ---------- Optional profile picture upload ----------
 const AVATAR_DIR       = __DIR__ . "/uploads/avatars/";
@@ -149,6 +150,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 if ($insertStmt->execute()) {
                     $success = "Registration successful! Your account has been created.";
+
+                    // Welcome email. If it fails, the account still exists.
+                    send_welcome_email($email, $name);
                     $name = "";
                     $email = "";
                 } else {
@@ -171,6 +175,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>

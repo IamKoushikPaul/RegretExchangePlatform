@@ -14,11 +14,23 @@ if (empty($_SESSION["reset_email"])) {
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/reset_code.php";
 
 $email = $_SESSION["reset_email"];
 $error = "";
+$notice = "";
 
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["resend"])) {
+    // "Send a new code": stay on this page, no need to type the email again
+    if (!csrf_valid()) {
+        $error = "Your session expired. Please try again.";
+    } else {
+        send_reset_code($conn, $email);
+        $notice = "A new code has been sent. Please check your inbox and "
+            . "Spam folder. Only the newest code works. You can ask for "
+            . "another one after 1 minute.";
+    }
+} elseif ($_SERVER["REQUEST_METHOD"] === "POST") {
     $code = preg_replace('/\D/', '', trim($_POST["code"] ?? ""));
 
     if (!csrf_valid()) {
@@ -176,6 +188,27 @@ $devCode = $isLocal ? ($_SESSION["dev_code"] ?? "") : "";
             color: #991b1b;
         }
 
+        .notice {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .resend-form {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .login-container .link-button {
+            display: inline;
+            width: auto;
+            margin: 0;
+            padding: 0;
+            background: none;
+            color: #2563eb;
+            font: inherit;
+            text-decoration: none;
+        }
+
         .dev-box {
             background: #fef9c3;
             color: #854d0e;
@@ -206,6 +239,10 @@ $devCode = $isLocal ? ($_SESSION["dev_code"] ?? "") : "";
         </div>
     <?php endif; ?>
 
+    <?php if ($notice !== ""): ?>
+        <div class="message notice"><?= htmlspecialchars($notice) ?></div>
+    <?php endif; ?>
+
     <?php if ($error !== ""): ?>
         <div class="message error"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
@@ -232,9 +269,16 @@ $devCode = $isLocal ? ($_SESSION["dev_code"] ?? "") : "";
         </button>
     </form>
 
-    <p class="login-footer">
+    <form method="POST" action="verify_code.php" class="resend-form">
+        <?= csrf_field() ?>
+        <input type="hidden" name="resend" value="1">
         Did not get a code?
-        <a href="forgot_password.php">Send a new code</a>
+        <button type="submit" class="link-button">Send a new code</button>
+    </form>
+
+    <p class="login-footer">
+        Wrong email?
+        <a href="forgot_password.php">Use a different email</a>
     </p>
 </main>
 
