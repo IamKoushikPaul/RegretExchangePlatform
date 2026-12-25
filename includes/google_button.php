@@ -9,6 +9,12 @@ require_once __DIR__ . "/csrf.php";
 $googleText = $googleText ?? "continue_with";
 $googleReady = GOOGLE_CLIENT_ID !== "";
 
+// Generate a per-session nonce to prevent Google ID token replay
+if ($googleReady && empty($_SESSION["google_nonce"])) {
+    $_SESSION["google_nonce"] = bin2hex(random_bytes(16));
+}
+$googleNonce = $_SESSION["google_nonce"] ?? "";
+
 // Same words that Google puts on its own button, so nothing changes later
 $googleLabels = [
     "signup_with"   => "Sign up with Google",
@@ -32,6 +38,7 @@ $googleLabel = $googleLabels[$googleText] ?? "Continue with Google";
             id="google-button"
             data-client-id="<?= htmlspecialchars(GOOGLE_CLIENT_ID) ?>"
             data-csrf="<?= htmlspecialchars(csrf_token()) ?>"
+            data-nonce="<?= htmlspecialchars($googleNonce) ?>"
             data-text="<?= htmlspecialchars($googleText) ?>"
         >
             <!-- Shown at once, so the page never jumps while Google loads -->

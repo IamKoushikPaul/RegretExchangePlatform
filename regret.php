@@ -1,9 +1,11 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/includes/notify.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 if (!isset($_GET["id"]) || !ctype_digit($_GET["id"])) {
     header("Location: regrets.php");
@@ -56,6 +58,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if (!csrf_valid()) {
         $message = "Your session expired. Please refresh the page and try again.";
+    } elseif (!rate_limit_allow("comment_ip", 20, 600)) {
+        $message = "You are commenting too quickly. Please wait a moment.";
     } elseif ($comment_text === "") {
         $message = "Comment cannot be empty.";
     } elseif (mb_strlen($comment_text) > 2000) {
@@ -123,16 +127,24 @@ $support_count = (int) $stmt->get_result()->fetch_row()[0];
 $stmt->close();
 
 $is_supported = false;
+$myPicture = null;
 
 if (isset($_SESSION["user_id"])) {
+    $my_id = (int) $_SESSION["user_id"];
+
     $stmt = $conn->prepare("
         SELECT support_id FROM supports WHERE regret_id = ? AND user_id = ?
     ");
-    $my_id = (int) $_SESSION["user_id"];
     $stmt->bind_param("ii", $regret_id, $my_id);
     $stmt->execute();
     $is_supported = $stmt->get_result()->num_rows > 0;
     $stmt->close();
+
+    $pStmt = $conn->prepare("SELECT profile_picture FROM users WHERE user_id = ?");
+    $pStmt->bind_param("i", $my_id);
+    $pStmt->execute();
+    $myPicture = $pStmt->get_result()->fetch_assoc()["profile_picture"] ?? null;
+    $pStmt->close();
 }
 
 // ---------- More stories from the same category ----------
@@ -149,47 +161,14 @@ $stmt->execute();
 $related = $stmt->get_result();
 $stmt->close();
 
-// ---------- Small helpers ----------
-// Round profile picture, or the first letter of the name
-function avatar_html(string $name, ?string $pictureFile, string $class): string
-{
-    if ($pictureFile && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $pictureFile)) {
-        return '<img class="' . $class . '" src="uploads/avatars/'
-            . htmlspecialchars($pictureFile) . '" alt="'
-            . htmlspecialchars($name) . '">';
-    }
-
-    $initial = htmlspecialchars(mb_strtoupper(mb_substr($name, 0, 1)));
-
-    return '<span class="' . $class . ' initial">' . $initial . '</span>';
-}
-
-// "5 minutes ago", "2 days ago" ...
-function time_ago(int $seconds): string
-{
-    if ($seconds < 60) {
-        return "Just now";
-    }
-
-    foreach ([[31536000, "year"], [2592000, "month"], [86400, "day"],
-              [3600, "hour"], [60, "minute"]] as [$length, $name]) {
-        if ($seconds >= $length) {
-            $value = intdiv($seconds, $length);
-
-            return $value . " " . $name . ($value === 1 ? "" : "s") . " ago";
-        }
-    }
-
-    return "Just now";
-}
-
 // Reading time (about 200 words a minute)
 $all_text = $regret["what_happened"] . " " . $regret["my_regret"] . " "
     . $regret["lesson"] . " " . $regret["advice"];
 $words = count(preg_split('/\s+/u', trim($all_text), -1, PREG_SPLIT_NO_EMPTY));
 $read_minutes = max(1, (int) ceil($words / 200));
 
-$isAdmin = ($_SESSION["user_role"] ?? "") === "admin";
+$isAdmin = $viewerIsAdmin;
+$isOwner = isset($_SESSION["user_id"]) && (int) $_SESSION["user_id"] === (int) $regret["user_id"];
 
 $sections = [
     ["What Happened?", $regret["what_happened"], "happened"],
@@ -204,6 +183,11 @@ $sections = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($regret["title"]) ?> | Regret Exchange</title>
+    <?php
+        $socialTitle = $regret["title"] . " | Regret Exchange";
+        $socialDescription = mb_strimwidth($regret["lesson"], 0, 160, "...");
+        require __DIR__ . "/includes/social_meta.php";
+    ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>
@@ -745,9 +729,11 @@ $sections = [
                 <button type="button" class="ui-btn outline copy-link">Copy link</button>
                 <span class="copy-status" role="status"></span>
 
-                <a href="report.php?id=<?= $regret_id ?>" class="ui-btn danger small">
-                    Report this story
-                </a>
+                <?php if (!$isOwner && !$isAdmin && $regret["status"] === "published"): ?>
+                    <a href="report.php?id=<?= $regret_id ?>" class="ui-btn danger small">
+                        Report this story
+                    </a>
+                <?php endif; ?>
             </div>
 
             <!-- ===== Comments ===== -->
@@ -770,7 +756,7 @@ $sections = [
 
                         <?= avatar_html(
                             $_SESSION["user_name"] ?? "U",
-                            null,
+                            $myPicture,
                             "avatar me"
                         ) ?>
 
@@ -915,8 +901,13 @@ $sections = [
                     <form method="POST" action="admin_stories.php">
                         <?= csrf_field() ?>
                         <input type="hidden" name="regret_id" value="<?= $regret_id ?>">
-                        <input type="hidden" name="status" value="hidden">
-                        <button type="submit" class="ui-btn small outline">Hide this story</button>
+                        <?php if ($regret["status"] === "published"): ?>
+                            <input type="hidden" name="status" value="hidden">
+                            <button type="submit" class="ui-btn small outline">Hide this story</button>
+                        <?php else: ?>
+                            <input type="hidden" name="status" value="published">
+                            <button type="submit" class="ui-btn small primary">Publish this story</button>
+                        <?php endif; ?>
                     </form>
 
                     <form

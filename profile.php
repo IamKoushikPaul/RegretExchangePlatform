@@ -1,7 +1,10 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
+require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
@@ -17,10 +20,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $name = trim($_POST["name"] ?? "");
     $bio = trim($_POST["bio"] ?? "");
 
-    if ($name === "") {
+    if (!csrf_valid()) {
+        $error = "Your session expired. Please try again.";
+    } elseif ($name === "") {
         $error = "Name is required.";
-    } elseif (strlen($name) > 100) {
+    } elseif (mb_strlen($name) > 100) {
         $error = "Name cannot exceed 100 characters.";
+    } elseif (mb_strlen($bio) > 1000) {
+        $error = "Bio cannot exceed 1000 characters.";
     } else {
         $bioValue = $bio === "" ? null : $bio;
 
@@ -43,7 +50,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 
 // Load the current user's profile
-$sql = "SELECT name, email, bio, role, created_at
+$sql = "SELECT name, email, bio, role, profile_picture, created_at
         FROM users
         WHERE user_id = ?";
 
@@ -58,7 +65,7 @@ $stmt->close();
 
 if (!$user) {
     $conn->close();
-    session_destroy();
+    destroy_session_and_cookie();
     header("Location: login.php");
     exit;
 }
@@ -69,6 +76,7 @@ if (!$user) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Profile | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>
@@ -173,7 +181,9 @@ if (!$user) {
         </div>
     <?php endif; ?>
 
-    <section class="profile-info">
+    <section class="profile-info" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+        <?= avatar_html($user["name"], $user["profile_picture"] ?? null, "profile-avatar-sm") ?>
+        <div>
         <p>
             <strong>Email:</strong>
             <?= htmlspecialchars($user["email"]) ?>
@@ -191,9 +201,16 @@ if (!$user) {
                 strtotime($user["created_at"])
             )) ?>
         </p>
+        </div>
     </section>
 
+    <style>
+        .profile-avatar-sm { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+        .profile-avatar-sm.initial { display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#7c3aed,#c026d3); color: #fff; font-size: 28px; font-weight: 800; }
+    </style>
+
     <form method="POST" action="profile.php">
+        <?= csrf_field() ?>
 
         <label for="name">Full Name</label>
         <input
@@ -209,6 +226,7 @@ if (!$user) {
         <textarea
             id="bio"
             name="bio"
+            maxlength="1000"
             placeholder="Write a little about yourself..."
         ><?= htmlspecialchars($user["bio"] ?? "") ?></textarea>
 
@@ -228,7 +246,7 @@ if (!$user) {
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
+    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
 </footer>
 
 </body>

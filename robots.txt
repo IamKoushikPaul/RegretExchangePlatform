@@ -1,15 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /includes/
-Disallow: /admin_login.php
-Disallow: /admin_statistics.php
-Disallow: /admin_users.php
-Disallow: /admin_user.php
-Disallow: /admin_stories.php
-Disallow: /admin_comments.php
-Disallow: /admin_reports.php
-Disallow: /admin_categories.php
-Disallow: /admin_announcements.php
-Disallow: /test_db.php
+Disallow: /uploads/
+Disallow: /admin_
 
 Sitemap: https://regretexchange.infinityfreeapp.com/sitemap.xml

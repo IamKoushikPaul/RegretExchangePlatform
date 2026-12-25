@@ -1,6 +1,8 @@
 <?php
 // Shared helpers for the Feed (feed.php and feed_api.php)
 
+require_once __DIR__ . "/helpers.php";
+
 const FEED_DIR       = __DIR__ . "/../uploads/feed/";
 const FEED_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 const FEED_PAGE_SIZE = 8;
@@ -30,162 +32,25 @@ const FEED_STYLES    = ["shadow", "bold", "card", "sun"];
 // "5 minutes ago", "2 days ago" ...
 function feed_time_ago(int $seconds): string
 {
-    if ($seconds < 60) {
-        return "Just now";
-    }
-
-    foreach ([[31536000, "year"], [2592000, "month"], [86400, "day"],
-              [3600, "hour"], [60, "minute"]] as [$length, $name]) {
-        if ($seconds >= $length) {
-            $value = intdiv($seconds, $length);
-
-            return $value . " " . $name . ($value === 1 ? "" : "s") . " ago";
-        }
-    }
-
-    return "Just now";
+    return time_ago($seconds);
 }
 
 function feed_picture_url(?string $file): ?string
 {
-    if ($file && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $file)) {
-        return "uploads/avatars/" . $file;
-    }
-
-    return null;
+    return safe_avatar_url($file);
 }
 
 // Round profile picture, or the first letter of the name
 function feed_avatar(string $name, ?string $pictureFile, string $class = "fd-avatar"): string
 {
-    $url = feed_picture_url($pictureFile);
-
-    if ($url) {
-        return '<img class="' . $class . '" src="' . htmlspecialchars($url)
-            . '" alt="' . htmlspecialchars($name) . '">';
-    }
-
-    $initial = htmlspecialchars(mb_strtoupper(mb_substr($name, 0, 1)) ?: "U");
-
-    return '<span class="' . $class . ' initial">' . $initial . '</span>';
+    return avatar_html($name, $pictureFile, $class);
 }
 
 // ---------- Image upload ----------
 // Returns the saved file name, or null (no file, or $error is filled).
 function feed_save_image(array $file, string &$error): ?string
 {
-    $code = $file["error"] ?? UPLOAD_ERR_NO_FILE;
-
-    if ($code === UPLOAD_ERR_NO_FILE) {
-        return null;
-    }
-
-    if ($code === UPLOAD_ERR_INI_SIZE || $code === UPLOAD_ERR_FORM_SIZE) {
-        $error = "The image must be 5 MB or smaller.";
-        return null;
-    }
-
-    if ($code !== UPLOAD_ERR_OK) {
-        $error = "Image upload failed. Please try again.";
-        return null;
-    }
-
-    if ($file["size"] > FEED_MAX_BYTES) {
-        $error = "The image must be 5 MB or smaller.";
-        return null;
-    }
-
-    if (!is_uploaded_file($file["tmp_name"])) {
-        $error = "Invalid upload.";
-        return null;
-    }
-
-    // Check the real file content, not the file name
-    $info = @getimagesize($file["tmp_name"]);
-    $allowed = [
-        IMAGETYPE_JPEG => "jpg",
-        IMAGETYPE_PNG  => "png",
-        IMAGETYPE_WEBP => "webp",
-    ];
-
-    if (!$info || !isset($allowed[$info[2]])) {
-        $error = "Please choose a JPG, PNG or WEBP image.";
-        return null;
-    }
-
-    $type = $info[2];
-
-    if (!is_dir(FEED_DIR)) {
-        mkdir(FEED_DIR, 0755, true);
-    }
-
-    // Never let PHP run inside the upload folder
-    $htaccess = FEED_DIR . ".htaccess";
-    if (!file_exists($htaccess)) {
-        file_put_contents(
-            $htaccess,
-            "<FilesMatch \"\\.(php|phtml|phar)$\">\n" .
-            "    Require all denied\n" .
-            "</FilesMatch>\n"
-        );
-    }
-
-    $fileName = bin2hex(random_bytes(16)) . "." . $allowed[$type];
-    $dest = FEED_DIR . $fileName;
-    $saved = false;
-
-    // Re-save the picture with GD (when available): this removes hidden
-    // data such as GPS location and shrinks very large photos.
-    $canGd = function_exists("imagecreatefromstring") && function_exists("imagescale");
-
-    if ($canGd && ($type !== IMAGETYPE_WEBP || function_exists("imagewebp"))) {
-        $img = @imagecreatefromstring((string) file_get_contents($file["tmp_name"]));
-
-        if ($img) {
-            if ($type === IMAGETYPE_JPEG && function_exists("exif_read_data")) {
-                $exif = @exif_read_data($file["tmp_name"]);
-                $angle = [3 => 180, 6 => -90, 8 => 90][$exif["Orientation"] ?? 1] ?? 0;
-
-                if ($angle !== 0) {
-                    $rotated = imagerotate($img, $angle, 0);
-                    if ($rotated) {
-                        $img = $rotated;
-                    }
-                }
-            }
-
-            if ($type !== IMAGETYPE_JPEG) {
-                imagealphablending($img, false);
-                imagesavealpha($img, true);
-            }
-
-            if (imagesx($img) > 1600) {
-                $scaled = imagescale($img, 1600);
-                if ($scaled) {
-                    if ($type !== IMAGETYPE_JPEG) {
-                        imagealphablending($scaled, false);
-                        imagesavealpha($scaled, true);
-                    }
-                    $img = $scaled;
-                }
-            }
-
-            if ($type === IMAGETYPE_JPEG) {
-                $saved = imagejpeg($img, $dest, 85);
-            } elseif ($type === IMAGETYPE_PNG) {
-                $saved = imagepng($img, $dest, 6);
-            } else {
-                $saved = imagewebp($img, $dest, 85);
-            }
-        }
-    }
-
-    if (!$saved && !move_uploaded_file($file["tmp_name"], $dest)) {
-        $error = "Could not save the image.";
-        return null;
-    }
-
-    return $fileName;
+    return save_sanitized_image($file, FEED_DIR, FEED_MAX_BYTES, 1600, $error, "The image");
 }
 
 function feed_delete_image(?string $fileName): void
@@ -195,20 +60,12 @@ function feed_delete_image(?string $fileName): void
     }
 }
 
-// Older databases do not have the "mood" and "bg" columns yet.
-// This adds them automatically the first time someone posts.
-function feed_ensure_columns(mysqli $conn): void
+// Runtime DDL has been removed; import database_schema.sql to ensure
+// the "mood" and "bg" columns exist on feed_posts.
+function feed_has_mood_columns(mysqli $conn): bool
 {
-    foreach (["mood" => "overlay_style", "bg" => "mood"] as $column => $after) {
-        $res = $conn->query("SHOW COLUMNS FROM feed_posts LIKE '" . $column . "'");
-
-        if ($res && $res->num_rows === 0) {
-            $conn->query(
-                "ALTER TABLE feed_posts ADD COLUMN " . $column .
-                " VARCHAR(20) NOT NULL DEFAULT '' AFTER " . $after
-            );
-        }
-    }
+    return db_has_column($conn, "feed_posts", "mood")
+        && db_has_column($conn, "feed_posts", "bg");
 }
 
 // ---------- Read the feed ----------

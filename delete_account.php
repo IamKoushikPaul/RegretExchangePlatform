@@ -1,8 +1,10 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/notify.php";
 require_once __DIR__ . "/includes/send_mail.php";
 
 if (!isset($_SESSION["user_id"])) {
@@ -27,18 +29,29 @@ function delete_own_account(mysqli $conn, int $userId, ?string $avatar): ?array
     try {
         $conn->begin_transaction();
 
-        // Pictures of this user's feed posts (files are removed after the commit)
-        $stmt = $conn->prepare("SELECT image FROM feed_posts WHERE user_id = ?");
+        // Pictures and notification cleanup for this user's feed posts
+        $stmt = $conn->prepare("SELECT post_id, image FROM feed_posts WHERE user_id = ?");
         $stmt->bind_param("i", $userId);
         $stmt->execute();
         $res = $stmt->get_result();
 
         while ($row = $res->fetch_assoc()) {
+            notify_cleanup_for_link($conn, "feed.php?post=" . (int) $row["post_id"]);
             if (safe_image_name($row["image"])) {
                 $files[] = __DIR__ . "/uploads/feed/" . $row["image"];
             }
         }
 
+        $stmt->close();
+
+        // Notification cleanup for this user's regret stories
+        $stmt = $conn->prepare("SELECT regret_id FROM regrets WHERE user_id = ?");
+        $stmt->bind_param("i", $userId);
+        $stmt->execute();
+        $rRes = $stmt->get_result();
+        while ($row = $rRes->fetch_assoc()) {
+            notify_cleanup_for_link($conn, "regret.php?id=" . (int) $row["regret_id"]);
+        }
         $stmt->close();
 
         // Likes, comments and saves that other people left on this user's feed posts
@@ -112,7 +125,7 @@ function delete_own_account(mysqli $conn, int $userId, ?string $avatar): ?array
 
 // ---------- Load the current user ----------
 $stmt = $conn->prepare("
-    SELECT name, email, role, profile_picture
+    SELECT name, email, role, profile_picture, password
     FROM users
     WHERE user_id = ?
 ");
@@ -123,7 +136,7 @@ $stmt->close();
 
 if (!$user) {
     $conn->close();
-    session_destroy();
+    destroy_session_and_cookie();
     header("Location: login.php");
     exit;
 }
@@ -133,10 +146,14 @@ $error = "";
 $deleted = false;
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $currentPassword = $_POST["current_password"] ?? "";
+
     if (!csrf_valid()) {
         $error = "Your session expired. Please try again.";
     } elseif ($isAdmin) {
         $error = "Admin accounts cannot be deleted here.";
+    } elseif ($currentPassword === "" || !password_verify($currentPassword, $user["password"])) {
+        $error = "Please enter your correct current password to confirm account deletion.";
     } elseif (trim($_POST["confirm_text"] ?? "") !== "DELETE") {
         $error = "Please type DELETE in capital letters to confirm.";
     } elseif (!isset($_POST["understand"])) {
@@ -163,8 +180,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 . "Regret Exchange Team"
             );
 
-            $_SESSION = [];
-            session_destroy();
+            destroy_session_and_cookie();
             $deleted = true;
         }
     }
@@ -177,6 +193,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Delete Account | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/inner-pages.css">
     <link rel="stylesheet" href="css/theme.css">
@@ -317,8 +334,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 </head>
 <body>
 
-<?php require __DIR__ . "/includes/navbar.php"; ?>
 <?php require __DIR__ . "/includes/page_bg.php"; ?>
+<?php require __DIR__ . "/includes/navbar.php"; ?>
 
 <main class="da-wrap">
     <div class="da-card">
@@ -367,6 +384,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <form method="POST" action="delete_account.php" id="deleteForm" autocomplete="off">
             <?= csrf_field() ?>
 
+            <label class="da-label" for="current_password">
+                Enter your current password
+            </label>
+            <input class="da-input" type="password" id="current_password" name="current_password"
+                   placeholder="Current password" autocomplete="current-password" required>
+            <small style="display:block;margin-top:6px;color:#6b6785;">Signed up with Google and have no password yet? Use <a href="forgot_password.php" style="color:#6d28d9;">Forgot password?</a> to set one first.</small>
+
             <label class="da-label" for="confirm_text">
                 Type <strong>DELETE</strong> to confirm
             </label>
@@ -390,14 +414,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         // The button wakes up only when both steps are done.
         // The server checks everything again, so this is just for comfort.
         (function () {
+            var pwd  = document.getElementById("current_password");
             var text = document.getElementById("confirm_text");
-            var box = document.getElementById("understand");
-            var btn = document.getElementById("deleteBtn");
+            var box  = document.getElementById("understand");
+            var btn  = document.getElementById("deleteBtn");
 
             function check() {
-                btn.disabled = !(text.value.trim() === "DELETE" && box.checked);
+                btn.disabled = !(pwd.value.length > 0 && text.value.trim() === "DELETE" && box.checked);
             }
 
+            pwd.addEventListener("input", check);
             text.addEventListener("input", check);
             box.addEventListener("change", check);
             check();
@@ -411,7 +437,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
+    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
 </footer>
 
 </body>

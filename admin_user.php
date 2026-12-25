@@ -1,9 +1,11 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/includes/admin_guard.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 if (!isset($_GET["id"]) || !ctype_digit($_GET["id"]) || (int) $_GET["id"] < 1) {
     header("Location: admin_users.php");
@@ -54,6 +56,27 @@ $numbers = [
     "Reports on stories" => number_for($conn, "SELECT COUNT(*) FROM reports rp JOIN regrets r ON rp.regret_id = r.regret_id WHERE r.user_id = ?", $userId),
 ];
 
+// ---------- Feed stats (graceful if feed tables aren't installed yet) ----------
+$feedPosts = null;
+try {
+    $numbers["Feed posts"]    = number_for($conn, "SELECT COUNT(*) FROM feed_posts WHERE user_id = ?", $userId);
+    $numbers["Feed comments"] = number_for($conn, "SELECT COUNT(*) FROM feed_comments WHERE user_id = ?", $userId);
+
+    $stmt = $conn->prepare("
+        SELECT post_id, caption, status, created_at
+        FROM feed_posts
+        WHERE user_id = ?
+        ORDER BY created_at DESC
+        LIMIT 10
+    ");
+    $stmt->bind_param("i", $userId);
+    $stmt->execute();
+    $feedPosts = $stmt->get_result();
+    $stmt->close();
+} catch (Throwable $e) {
+    $feedPosts = null;
+}
+
 // ---------- Their stories (every status) ----------
 $stmt = $conn->prepare("
     SELECT r.regret_id, r.title, r.status, r.created_at, c.category_name
@@ -94,6 +117,7 @@ $isMe = $userId === $adminId;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($person["name"]) ?> | Admin | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>
@@ -261,7 +285,11 @@ $isMe = $userId === $adminId;
 
             <?php if (!$isMe && $person["role"] === "user"): ?>
                 <div class="profile-actions">
-                    <form method="POST" action="admin_users.php">
+                    <form
+                        method="POST"
+                        action="admin_users.php"
+                        onsubmit="return confirm('<?= $person["status"] === "active" ? "Block this user? They will be logged out immediately." : "Unblock this user so they can log in again?" ?>');"
+                    >
                         <?= csrf_field() ?>
                         <input type="hidden" name="user_id" value="<?= $userId ?>">
                         <?php if ($person["status"] === "active"): ?>
@@ -361,6 +389,32 @@ $isMe = $userId === $adminId;
                 <p style="color:#94a3b8;">No comments yet.</p>
             <?php endif; ?>
         </section>
+
+        <?php if ($feedPosts !== null): ?>
+        <section class="ui-card block-card">
+            <h3>Latest feed posts</h3>
+
+            <?php if ($feedPosts->num_rows > 0): ?>
+                <ul class="small-list">
+                    <?php while ($fp = $feedPosts->fetch_assoc()): ?>
+                        <li>
+                            <div>
+                                <a href="feed.php?post=<?= (int) $fp["post_id"] ?>">
+                                    <?= htmlspecialchars(mb_strimwidth((string) ($fp["caption"] ?? ""), 0, 120, "...")) ?: "(no caption)" ?>
+                                </a>
+                                <small><?= htmlspecialchars(date("d M Y", strtotime($fp["created_at"]))) ?></small>
+                            </div>
+                            <span class="ui-tag <?= $fp["status"] === "visible" ? "green" : "red" ?>">
+                                <?= htmlspecialchars(ucfirst($fp["status"])) ?>
+                            </span>
+                        </li>
+                    <?php endwhile; ?>
+                </ul>
+            <?php else: ?>
+                <p style="color:#94a3b8;">No feed posts yet.</p>
+            <?php endif; ?>
+        </section>
+        <?php endif; ?>
 
     </main>
 </div>

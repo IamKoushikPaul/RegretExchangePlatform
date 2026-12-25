@@ -1,8 +1,10 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/notify.php";
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
@@ -62,7 +64,14 @@ try {
     ");
     $stmt->bind_param("ii", $regretId, $userId);
     $stmt->execute();
+    $deleted = $stmt->affected_rows === 1;
     $stmt->close();
+
+    if (!$deleted) {
+        throw new RuntimeException("Story was not deleted.");
+    }
+
+    notify_cleanup_for_link($conn, "regret.php?id=" . $regretId);
 
     $conn->commit();
     $result = "deleted";

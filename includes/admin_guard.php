@@ -1,7 +1,9 @@
 <?php
-// Include this at the top of every admin page, AFTER session_start().
-// 1. Only logged-in admins may enter.
+// Include this at the top of every admin page, AFTER session_start() and database.php.
+// 1. Only active logged-in admins may enter (role is synced live from DB by database.php).
 // 2. After 30 minutes without any click, the admin is logged out.
+
+require_once __DIR__ . "/session.php";
 
 const ADMIN_IDLE_SECONDS = 1800; // 30 minutes
 
@@ -17,8 +19,7 @@ if (
     isset($_SESSION["admin_last_activity"]) &&
     time() - (int) $_SESSION["admin_last_activity"] > ADMIN_IDLE_SECONDS
 ) {
-    $_SESSION = [];
-    session_destroy();
+    destroy_session_and_cookie();
 
     header("Location: login.php?timeout=1");
     exit;

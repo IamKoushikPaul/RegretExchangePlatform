@@ -1,43 +1,30 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/admin_guard.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 // Small helper: run a query that returns one number
 function count_of(mysqli $conn, string $sql): int
 {
-    $result = $conn->query($sql);
-    $row = $result ? $result->fetch_row() : null;
-
-    return (int) ($row[0] ?? 0);
-}
-
-// "5 minutes ago", "2 days ago" ...
-function time_ago(int $seconds): string
-{
-    if ($seconds < 60) {
-        return "Just now";
+    try {
+        $result = $conn->query($sql);
+        $row = $result ? $result->fetch_row() : null;
+        return (int) ($row[0] ?? 0);
+    } catch (Throwable $e) {
+        return 0;
     }
-
-    foreach ([[31536000, "year"], [2592000, "month"], [86400, "day"],
-              [3600, "hour"], [60, "minute"]] as [$length, $name]) {
-        if ($seconds >= $length) {
-            $value = intdiv($seconds, $length);
-
-            return $value . " " . $name . ($value === 1 ? "" : "s") . " ago";
-        }
-    }
-
-    return "Just now";
 }
 
 // Round photo or the first letter of the name
 function mini_avatar(string $name, ?string $file): string
 {
-    if ($file && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $file)) {
-        return '<img class="mini-avatar" src="uploads/avatars/'
-            . htmlspecialchars($file) . '" alt="">';
+    $url = safe_avatar_url($file);
+    if ($url !== null) {
+        return '<img class="mini-avatar" src="'
+            . htmlspecialchars($url) . '" alt="">';
     }
 
     return '<span class="mini-avatar">'
@@ -67,6 +54,14 @@ $supportsTotal  = count_of($conn, "SELECT COUNT(*) FROM supports");
 $reportsTotal   = count_of($conn, "SELECT COUNT(*) FROM reports");
 $reportsPending = count_of($conn, "SELECT COUNT(*) FROM reports WHERE status = 'pending'");
 $lockedAccounts = count_of($conn, "SELECT COUNT(*) FROM users WHERE locked_until IS NOT NULL AND locked_until > NOW()");
+
+$feedStats = [
+    "posts"    => count_of($conn, "SELECT COUNT(*) FROM feed_posts"),
+    "hidden"   => count_of($conn, "SELECT COUNT(*) FROM feed_posts WHERE status = 'hidden'"),
+    "comments" => count_of($conn, "SELECT COUNT(*) FROM feed_comments"),
+    "likes"    => count_of($conn, "SELECT COUNT(*) FROM feed_likes"),
+    "saves"    => count_of($conn, "SELECT COUNT(*) FROM feed_saves"),
+];
 
 // ---------- Published stories in each category ----------
 $categoryRows = [];
@@ -176,6 +171,7 @@ $cards = [
     ["Total Users",    $users["total"],    "Active {$users["active"]} · Blocked {$users["blocked"]} · Admins {$users["admins"]}", "admin_users.php",    "#7c3aed"],
     ["Total Stories",  $stories["total"],  "Published {$stories["published"]} · Hidden {$stories["hidden"]}",                      "admin_stories.php",  "#c026d3"],
     ["Total Comments", $comments["total"], "Hidden {$comments["hidden"]}",                                                         "admin_comments.php", "#a855f7"],
+    ["Feed Posts",     $feedStats["posts"], "Comments {$feedStats["comments"]} · Likes {$feedStats["likes"]} · Saves {$feedStats["saves"]}", "admin_feed.php", "#6366f1"],
     ["Helpful Votes",  $supportsTotal,     "Times people felt helped",                                                             "admin_stories.php",  "#ec4899"],
     ["Total Reports",  $reportsTotal,      "Waiting for review {$reportsPending}",                                                 "admin_reports.php",  "#f59e0b"],
 ];
@@ -185,11 +181,13 @@ $attention = [
     ["Reports to review", $reportsPending,       "admin_reports.php?status=pending", "red"],
     ["Hidden stories",    $stories["hidden"],    "admin_stories.php?status=hidden",  "amber"],
     ["Hidden comments",   $comments["hidden"],   "admin_comments.php?status=hidden", "amber"],
+    ["Hidden feed posts", $feedStats["hidden"],  "admin_feed.php?status=hidden",     "amber"],
     ["Blocked users",     $users["blocked"],     "admin_users.php?status=blocked",   "grey"],
     ["Locked logins",     $lockedAccounts,       "admin_users.php",                  "grey"],
 ];
 
-$hour = (int) date("G");
+// Use DB hour so greeting aligns with CURDATE()/NOW() timestamps
+$hour = (int) ($conn->query("SELECT HOUR(NOW())")->fetch_row()[0] ?? date("G"));
 $greeting = $hour < 12 ? "Good morning" : ($hour < 18 ? "Good afternoon" : "Good evening");
 $adminName = $_SESSION["user_name"] ?? "Admin";
 
@@ -197,9 +195,11 @@ $tiles = [
     ["Users",         "See everyone, block or delete",   "admin_users.php"],
     ["Stories",       "Publish, hide or delete",         "admin_stories.php"],
     ["Comments",      "Hide or delete comments",         "admin_comments.php"],
+    ["Feed",          "Moderate posts & comments",       "admin_feed.php"],
     ["Reports",       "Review reported stories",         "admin_reports.php"],
     ["Categories",    "Add, rename or remove topics",    "admin_categories.php"],
     ["Announcements", "Message every user at once",      "admin_announcements.php"],
+    ["Activity Log",  "Review admin audit history",      "admin_logs.php"],
 ];
 ?>
 <!DOCTYPE html>
@@ -208,6 +208,7 @@ $tiles = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Overview | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>

@@ -1,9 +1,11 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/includes/notify.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
@@ -82,10 +84,19 @@ $stmt->close();
 $totalCount = (int) $counts["total"];
 $unreadCount = (int) $counts["unread"];
 
-notify_ensure_link_column($conn);
+$hasLinkCol = db_has_column($conn, "notifications", "link");
+$perPage = 25;
+$pageNum = max(1, (int) (filter_input(INPUT_GET, "page", FILTER_VALIDATE_INT) ?: 1));
+$filteredTotal = $filter === "unread" ? $unreadCount : $totalCount;
+$totalPages = max(1, (int) ceil($filteredTotal / $perPage));
+if ($pageNum > $totalPages) {
+    $pageNum = $totalPages;
+}
+$offset = ($pageNum - 1) * $perPage;
 
 // The list (time is measured by the database, so the clock always matches)
-$sql = "SELECT notification_id, message, link, is_read, created_at,
+$linkSelect = $hasLinkCol ? "link," : "NULL AS link,";
+$sql = "SELECT notification_id, message, {$linkSelect} is_read, created_at,
                TIMESTAMPDIFF(SECOND, created_at, NOW()) AS seconds_ago
         FROM notifications
         WHERE user_id = ?";
@@ -94,38 +105,12 @@ if ($filter === "unread") {
     $sql .= " AND is_read = 0";
 }
 
-$sql .= " ORDER BY created_at DESC LIMIT 100";
+$sql .= " ORDER BY created_at DESC LIMIT ? OFFSET ?";
 
 $stmt = $conn->prepare($sql);
-$stmt->bind_param("i", $userId);
+$stmt->bind_param("iii", $userId, $perPage, $offset);
 $stmt->execute();
 $notifications = $stmt->get_result();
-
-// "5 minutes ago", "2 days ago" ...
-function time_ago(int $seconds): string
-{
-    if ($seconds < 60) {
-        return "Just now";
-    }
-
-    $units = [
-        [31536000, "year"],
-        [2592000,  "month"],
-        [86400,    "day"],
-        [3600,     "hour"],
-        [60,       "minute"],
-    ];
-
-    foreach ($units as [$length, $name]) {
-        if ($seconds >= $length) {
-            $value = intdiv($seconds, $length);
-
-            return $value . " " . $name . ($value === 1 ? "" : "s") . " ago";
-        }
-    }
-
-    return "Just now";
-}
 
 // What kind of notification is this? (for the coloured label)
 function notification_type(string $message): array
@@ -161,6 +146,7 @@ function notification_type(string $message): array
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Notifications | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>
@@ -506,6 +492,20 @@ function notification_type(string $message): array
                 <?php $i++; ?>
             <?php endwhile; ?>
         </section>
+
+        <?php if ($totalPages > 1): ?>
+            <nav class="notify-tabs" style="justify-content:center;margin-top:24px;" aria-label="Pagination">
+                <?php if ($pageNum > 1): ?>
+                    <a href="<?= htmlspecialchars(page_url("notifications.php", ["filter" => $filter], $pageNum - 1)) ?>">&larr; Prev</a>
+                <?php endif; ?>
+                <?php for ($p = max(1, $pageNum - 2); $p <= min($totalPages, $pageNum + 2); $p++): ?>
+                    <a class="<?= $p === $pageNum ? "active" : "" ?>" href="<?= htmlspecialchars(page_url("notifications.php", ["filter" => $filter], $p)) ?>"><?= $p ?></a>
+                <?php endfor; ?>
+                <?php if ($pageNum < $totalPages): ?>
+                    <a href="<?= htmlspecialchars(page_url("notifications.php", ["filter" => $filter], $pageNum + 1)) ?>">Next &rarr;</a>
+                <?php endif; ?>
+            </nav>
+        <?php endif; ?>
 
     <?php else: ?>
 

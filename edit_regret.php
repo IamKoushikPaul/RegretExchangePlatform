@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
@@ -134,6 +135,7 @@ $categories = $conn->query("
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Regret | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/inner-pages.css">
     <link rel="stylesheet" href="css/theme.css">
@@ -255,7 +257,7 @@ $categories = $conn->query("
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
+    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
 </footer>
 
 <script src="js/validation.js"></script>

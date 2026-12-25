@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 // Already logged in? No need to register again
 if (isset($_SESSION["user_id"])) {
@@ -7,90 +8,9 @@ if (isset($_SESSION["user_id"])) {
     exit;
 }
 require_once __DIR__ . "/includes/database.php";
+require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/helpers.php";
 require_once __DIR__ . "/includes/send_mail.php";
-
-// ---------- Optional profile picture upload ----------
-const AVATAR_DIR       = __DIR__ . "/uploads/avatars/";
-const AVATAR_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
-
-// Returns the saved file name, or null if no file was chosen.
-// If something is wrong, $error is filled with a message.
-function save_profile_picture(array $file, string &$error): ?string
-{
-    $code = $file["error"] ?? UPLOAD_ERR_NO_FILE;
-
-    // No file chosen: allowed, the picture is optional
-    if ($code === UPLOAD_ERR_NO_FILE) {
-        return null;
-    }
-
-    if ($code === UPLOAD_ERR_INI_SIZE || $code === UPLOAD_ERR_FORM_SIZE) {
-        $error = "Profile picture must be 2 MB or smaller.";
-        return null;
-    }
-
-    if ($code !== UPLOAD_ERR_OK) {
-        $error = "Profile picture upload failed. Please try again.";
-        return null;
-    }
-
-    if ($file["size"] > AVATAR_MAX_BYTES) {
-        $error = "Profile picture must be 2 MB or smaller.";
-        return null;
-    }
-
-    if (!is_uploaded_file($file["tmp_name"])) {
-        $error = "Invalid upload.";
-        return null;
-    }
-
-    // Check the real file content, not the file name
-    $info = @getimagesize($file["tmp_name"]);
-    $allowed = [
-        IMAGETYPE_JPEG => "jpg",
-        IMAGETYPE_PNG  => "png",
-        IMAGETYPE_WEBP => "webp",
-    ];
-
-    if (!$info || !isset($allowed[$info[2]])) {
-        $error = "Profile picture must be a JPG, PNG or WEBP image.";
-        return null;
-    }
-
-    if (!is_dir(AVATAR_DIR)) {
-        mkdir(AVATAR_DIR, 0755, true);
-    }
-
-    // Never let PHP run inside the upload folder
-    $htaccess = AVATAR_DIR . ".htaccess";
-    if (!file_exists($htaccess)) {
-        file_put_contents(
-            $htaccess,
-            "<FilesMatch \"\\.(php|phtml|phar)$\">\n" .
-            "    Require all denied\n" .
-            "</FilesMatch>\n"
-        );
-    }
-
-    // Random name, so users cannot overwrite each other's files
-    $fileName = bin2hex(random_bytes(16)) . "." . $allowed[$info[2]];
-
-    if (!move_uploaded_file($file["tmp_name"], AVATAR_DIR . $fileName)) {
-        $error = "Could not save the profile picture.";
-        return null;
-    }
-
-    return $fileName;
-}
-
-// Remove a saved picture (used if the account could not be created)
-function delete_profile_picture(?string $fileName): void
-{
-    if ($fileName && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $fileName)) {
-        @unlink(AVATAR_DIR . $fileName);
-    }
-}
-// -----------------------------------------------------
 
 $name = "";
 $email = "";
@@ -99,11 +19,15 @@ $success = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $name = trim($_POST["name"] ?? "");
-    $email = trim($_POST["email"] ?? "");
+    $email = strtolower(trim($_POST["email"] ?? ""));
     $password = $_POST["password"] ?? "";
     $confirmPassword = $_POST["confirm_password"] ?? "";
 
-    if ($name === "" || $email === "" ||
+    if (!csrf_valid()) {
+        $error = "Your session expired. Please try again.";
+    } elseif (!rate_limit_allow("register_ip", 10, 3600)) {
+        $error = "Too many sign-up attempts. Please try again later.";
+    } elseif ($name === "" || $email === "" ||
         $password === "" || $confirmPassword === "") {
         $error = "All fields are required.";
     } elseif (mb_strlen($name) > 100) {
@@ -112,6 +36,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Please enter a valid email address.";
     } elseif (strlen($password) < 8) {
         $error = "Password must be at least 8 characters.";
+    } elseif (strlen($password) > MAX_PASSWORD_BYTES) {
+        $error = "Password cannot exceed " . MAX_PASSWORD_BYTES . " characters.";
     } elseif ($password !== $confirmPassword) {
         $error = "Passwords do not match.";
     } else {
@@ -124,7 +50,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($checkStmt->num_rows > 0) {
             $error = "This email is already registered.";
         } else {
-            // Optional profile picture (null when none is chosen)
+            // Optional profile picture (sanitized & re-encoded via GD)
             $profilePicture = save_profile_picture(
                 $_FILES["profile_picture"] ?? ["error" => UPLOAD_ERR_NO_FILE],
                 $error
@@ -136,23 +62,70 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     PASSWORD_DEFAULT
                 );
 
-                $insertSql = "INSERT INTO users
-                                  (name, email, password, profile_picture)
-                              VALUES (?, ?, ?, ?)";
-                $insertStmt = $conn->prepare($insertSql);
-                $insertStmt->bind_param(
-                    "ssss",
-                    $name,
-                    $email,
-                    $hashedPassword,
-                    $profilePicture
-                );
+                $hasVerifyCols = db_has_column($conn, "users", "email_verified")
+                    && db_has_column($conn, "users", "email_verify_token_hash")
+                    && db_has_column($conn, "users", "email_verify_expires");
+
+                $verifyToken = null;
+
+                if ($hasVerifyCols) {
+                    $verifyToken = bin2hex(random_bytes(32));
+                    $verifyHash  = hash_hmac("sha256", $verifyToken, app_hmac_secret());
+                    $insertStmt = $conn->prepare(
+                        "INSERT INTO users
+                            (name, email, password, profile_picture, email_verified, email_verify_token_hash, email_verify_expires)
+                         VALUES (?, ?, ?, ?, 0, ?, DATE_ADD(NOW(), INTERVAL 24 HOUR))"
+                    );
+                    $insertStmt->bind_param(
+                        "sssss",
+                        $name,
+                        $email,
+                        $hashedPassword,
+                        $profilePicture,
+                        $verifyHash
+                    );
+                } else {
+                    $insertStmt = $conn->prepare(
+                        "INSERT INTO users
+                            (name, email, password, profile_picture)
+                         VALUES (?, ?, ?, ?)"
+                    );
+                    $insertStmt->bind_param(
+                        "ssss",
+                        $name,
+                        $email,
+                        $hashedPassword,
+                        $profilePicture
+                    );
+                }
 
                 if ($insertStmt->execute()) {
-                    $success = "Registration successful! Your account has been created.";
+                    $success = $hasVerifyCols
+                        ? "Registration successful! Please check your email to verify your address."
+                        : "Registration successful! Your account has been created.";
 
-                    // Welcome email. If it fails, the account still exists.
-                    send_welcome_email($email, $name);
+                    if ($verifyToken !== null) {
+                        $scheme = is_https_request() ? "https://" : "http://";
+                        $host = preg_match('/^[A-Za-z0-9.\-:]+$/', $_SERVER["HTTP_HOST"] ?? "")
+                            ? $_SERVER["HTTP_HOST"]
+                            : "localhost";
+                        $dir = rtrim(str_replace("\\", "/", dirname($_SERVER["SCRIPT_NAME"] ?? "/")), "/");
+                        $verifyUrl = $scheme . $host . $dir . "/verify_email.php?token=" . urlencode($verifyToken);
+
+                        send_email(
+                            $email,
+                            "Verify your Regret Exchange email",
+                            "Hello " . $name . ",\n\n"
+                            . "Your Regret Exchange account has been created.\n\n"
+                            . "Please verify your email address within 24 hours:\n"
+                            . $verifyUrl . "\n\n"
+                            . "If you did not create this account, please ignore this email.\n\n"
+                            . "Regret Exchange Team"
+                        );
+                    } else {
+                        send_welcome_email($email, $name);
+                    }
+
                     $name = "";
                     $email = "";
                 } else {
@@ -318,6 +291,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <?php endif; ?>
 
     <form method="POST" action="register.php" enctype="multipart/form-data" data-validate>
+        <?= csrf_field() ?>
         <label for="name">Full Name</label>
         <input
             type="text"

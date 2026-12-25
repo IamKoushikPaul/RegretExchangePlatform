@@ -1,13 +1,18 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 if (isset($_SESSION["user_id"])) {
     header("Location: dashboard.php");
     exit;
 }
 
-// The email must come from the previous step
-if (empty($_SESSION["reset_email"])) {
+// The email must come from the previous step and must not be expired (15 min)
+if (
+    empty($_SESSION["reset_email"])
+    || (isset($_SESSION["reset_email_at"]) && time() - (int) $_SESSION["reset_email_at"] > 900)
+) {
+    unset($_SESSION["reset_email"], $_SESSION["reset_email_at"], $_SESSION["dev_code"]);
     header("Location: forgot_password.php");
     exit;
 }
@@ -58,7 +63,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["resend"])) {
             (int) $user["reset_attempts"] < 5
         ) {
             $userId = (int) $user["user_id"];
-            $expected = hash_hmac("sha256", $code, (string) $userId);
+            $expected = reset_code_hash($code, $userId);
 
             if (hash_equals($user["reset_token_hash"], $expected)) {
 
@@ -75,9 +80,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["resend"])) {
                 $stmt->close();
 
                 session_regenerate_id(true);
+                csrf_rotate();
                 $_SESSION["reset_user_id"] = $userId;
                 $_SESSION["reset_verified_at"] = time();
-                unset($_SESSION["reset_email"], $_SESSION["dev_code"]);
+                unset($_SESSION["reset_email"], $_SESSION["reset_email_at"], $_SESSION["dev_code"]);
 
                 $conn->close();
                 header("Location: reset_password.php");
@@ -124,6 +130,7 @@ $devCode = $isLocal ? ($_SESSION["dev_code"] ?? "") : "";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Verify Code | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>

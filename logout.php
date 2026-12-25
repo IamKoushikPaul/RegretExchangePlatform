@@ -1,14 +1,15 @@
-
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
+require_once __DIR__ . "/includes/csrf.php";
 
-// Remove all session variables
-$_SESSION = [];
+// Logout must be performed via POST with a valid CSRF token
+if ($_SERVER["REQUEST_METHOD"] !== "POST" || !csrf_valid()) {
+    header("Location: " . (isset($_SESSION["user_id"]) ? "dashboard.php" : "index.php"));
+    exit;
+}
 
-// Destroy the current session
-session_destroy();
+destroy_session_and_cookie();
 
-// Redirect to the home page
 header("Location: index.php");
 exit;
-?>

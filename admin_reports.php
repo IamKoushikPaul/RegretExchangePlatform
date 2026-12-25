@@ -1,9 +1,13 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/includes/admin_guard.php";
+require_once __DIR__ . "/includes/notify.php";
+require_once __DIR__ . "/includes/audit.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 // Which reports to show
 $filter = $_GET["status"] ?? "all";
@@ -29,14 +33,39 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $reportId && $reportId > 0 &&
         in_array($newStatus, ["reviewed", "resolved", "dismissed"], true)
     ) {
-        $stmt = $conn->prepare("UPDATE reports SET status = ? WHERE report_id = ?");
-        $stmt->bind_param("si", $newStatus, $reportId);
+        $infoStmt = $conn->prepare("
+            SELECT rp.user_id, rp.regret_id, r.title
+            FROM reports rp
+            JOIN regrets r ON r.regret_id = rp.regret_id
+            WHERE rp.report_id = ?
+        ");
+        $infoStmt->bind_param("i", $reportId);
+        $infoStmt->execute();
+        $repRow = $infoStmt->get_result()->fetch_assoc();
+        $infoStmt->close();
 
-        if ($stmt->execute()) {
-            $result = $newStatus;
+        if ($repRow) {
+            $stmt = $conn->prepare("UPDATE reports SET status = ? WHERE report_id = ?");
+            $stmt->bind_param("si", $newStatus, $reportId);
+
+            if ($stmt->execute()) {
+                $result = $newStatus;
+                audit_log($conn, $adminId, "report_" . $newStatus, "report", $reportId, "Story #" . (int) $repRow["regret_id"]);
+
+                // Notify the reporter when a decision is finalized
+                if ($newStatus === "resolved" || $newStatus === "dismissed") {
+                    $shortTitle = mb_strimwidth($repRow["title"], 0, 60, "...");
+                    notify_user(
+                        $conn,
+                        (int) $repRow["user_id"],
+                        'Your report on "' . $shortTitle . '" has been marked as ' . $newStatus . '.',
+                        "regret.php?id=" . (int) $repRow["regret_id"]
+                    );
+                }
+            }
+
+            $stmt->close();
         }
-
-        $stmt->close();
     }
 
     $conn->close();
@@ -62,7 +91,23 @@ while ($result && $row = $result->fetch_assoc()) {
     $tabCounts["all"] += (int) $row["total"];
 }
 
-// ---------- Get reports ----------
+// ---------- Get reports (with pagination) ----------
+$whereSql = " FROM reports rp
+              JOIN users u ON rp.user_id = u.user_id
+              JOIN regrets r ON rp.regret_id = r.regret_id";
+if ($filter !== "all") {
+    $whereSql .= " WHERE rp.status = ?";
+}
+
+$perPage = 25;
+$pageNum = max(1, (int) (filter_input(INPUT_GET, "page", FILTER_VALIDATE_INT) ?: 1));
+$totalRows = $tabCounts[$filter] ?? 0;
+$totalPages = max(1, (int) ceil($totalRows / $perPage));
+if ($pageNum > $totalPages) {
+    $pageNum = $totalPages;
+}
+$offset = ($pageNum - 1) * $perPage;
+
 $sql = "SELECT
             rp.report_id,
             rp.reason,
@@ -70,21 +115,16 @@ $sql = "SELECT
             rp.created_at,
             u.name AS reporter_name,
             r.regret_id,
-            r.title AS story_title
-        FROM reports rp
-        JOIN users u ON rp.user_id = u.user_id
-        JOIN regrets r ON rp.regret_id = r.regret_id";
-
-if ($filter !== "all") {
-    $sql .= " WHERE rp.status = ?";
-}
-
-$sql .= " ORDER BY (rp.status = 'pending') DESC, rp.created_at DESC LIMIT 200";
+            r.title AS story_title,
+            r.status AS story_status"
+     . $whereSql
+     . " ORDER BY (rp.status = 'pending') DESC, rp.created_at DESC LIMIT ? OFFSET ?";
 
 $stmt = $conn->prepare($sql);
-
 if ($filter !== "all") {
-    $stmt->bind_param("s", $filter);
+    $stmt->bind_param("sii", $filter, $perPage, $offset);
+} else {
+    $stmt->bind_param("ii", $perPage, $offset);
 }
 
 $stmt->execute();
@@ -103,6 +143,7 @@ $statusColors = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Reports | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -192,6 +233,14 @@ $statusColors = [
                                             </form>
                                         <?php endif; ?>
                                     <?php endforeach; ?>
+                                    <?php if (($report["story_status"] ?? "") === "published"): ?>
+                                        <form method="POST" action="admin_stories.php">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="regret_id" value="<?= (int) $report["regret_id"] ?>">
+                                            <input type="hidden" name="status" value="hidden">
+                                            <button type="submit" class="ui-btn small danger">Hide story</button>
+                                        </form>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                         </tr>
@@ -200,6 +249,20 @@ $statusColors = [
                     </tbody>
                 </table>
             </div>
+
+            <?php if ($totalPages > 1): ?>
+                <nav class="admin-tabs" style="justify-content:center;margin-top:20px;" aria-label="Pagination">
+                    <?php if ($pageNum > 1): ?>
+                        <a href="<?= htmlspecialchars(page_url("admin_reports.php", ["status" => $filter], $pageNum - 1)) ?>">&larr; Prev</a>
+                    <?php endif; ?>
+                    <?php for ($p = max(1, $pageNum - 2); $p <= min($totalPages, $pageNum + 2); $p++): ?>
+                        <a class="<?= $p === $pageNum ? "active" : "" ?>" href="<?= htmlspecialchars(page_url("admin_reports.php", ["status" => $filter], $p)) ?>"><?= $p ?></a>
+                    <?php endfor; ?>
+                    <?php if ($pageNum < $totalPages): ?>
+                        <a href="<?= htmlspecialchars(page_url("admin_reports.php", ["status" => $filter], $pageNum + 1)) ?>">Next &rarr;</a>
+                    <?php endif; ?>
+                </nav>
+            <?php endif; ?>
 
         <?php else: ?>
 

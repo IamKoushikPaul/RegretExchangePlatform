@@ -1,6 +1,8 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 require_once __DIR__ . "/includes/database.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 // Categories for the filter chips
 $categoryList = [];
@@ -24,7 +26,52 @@ if ($categoryId === false || ($categoryId !== null && $categoryId < 1)) {
 // Search words from the URL (max 100 characters)
 $search = mb_substr(trim($_GET["q"] ?? ""), 0, 100);
 
-// Build the query step by step
+// Pagination
+$perPage = 12;
+$currentPageNum = max(1, (int) (filter_input(INPUT_GET, "page", FILTER_VALIDATE_INT) ?: 1));
+
+// Build the WHERE clause step by step
+$whereSql = " FROM regrets r
+              JOIN categories c ON r.category_id = c.category_id
+              JOIN users u ON r.user_id = u.user_id
+              WHERE r.status = 'published'";
+
+$types = "";
+$params = [];
+
+if ($categoryId !== null) {
+    $whereSql .= " AND r.category_id = ?";
+    $types .= "i";
+    $params[] = $categoryId;
+}
+
+if ($search !== "") {
+    // Escape % and _ so they are searched as normal characters
+    $like = "%" . addcslashes($search, "%_\\") . "%";
+
+    $whereSql .= " AND (r.title LIKE ?
+                    OR r.lesson LIKE ?
+                    OR r.what_happened LIKE ?
+                    OR r.advice LIKE ?)";
+    $types .= "ssss";
+    array_push($params, $like, $like, $like, $like);
+}
+
+// Total matching stories for pagination
+$countStmt = $conn->prepare("SELECT COUNT(*)" . $whereSql);
+if ($params) {
+    $countStmt->bind_param($types, ...$params);
+}
+$countStmt->execute();
+$resultCount = (int) $countStmt->get_result()->fetch_row()[0];
+$countStmt->close();
+
+$totalPages = max(1, (int) ceil($resultCount / $perPage));
+if ($currentPageNum > $totalPages) {
+    $currentPageNum = $totalPages;
+}
+$offset = ($currentPageNum - 1) * $perPage;
+
 $sql = "SELECT
             r.regret_id,
             r.title,
@@ -36,57 +83,40 @@ $sql = "SELECT
               WHERE s.regret_id = r.regret_id) AS support_count,
             (SELECT COUNT(*) FROM comments cm
               WHERE cm.regret_id = r.regret_id
-                AND cm.status = 'visible') AS comment_count
-        FROM regrets r
-        JOIN categories c ON r.category_id = c.category_id
-        JOIN users u ON r.user_id = u.user_id
-        WHERE r.status = 'published'";
+                AND cm.status = 'visible') AS comment_count"
+     . $whereSql
+     . " ORDER BY r.created_at DESC LIMIT ? OFFSET ?";
 
-$types = "";
-$params = [];
-
-if ($categoryId !== null) {
-    $sql .= " AND r.category_id = ?";
-    $types .= "i";
-    $params[] = $categoryId;
-}
-
-if ($search !== "") {
-    // Escape % and _ so they are searched as normal characters
-    $like = "%" . addcslashes($search, "%_\\") . "%";
-
-    $sql .= " AND (r.title LIKE ?
-                OR r.lesson LIKE ?
-                OR r.what_happened LIKE ?
-                OR r.advice LIKE ?)";
-    $types .= "ssss";
-    array_push($params, $like, $like, $like, $like);
-}
-
-$sql .= " ORDER BY r.created_at DESC";
+$pageTypes = $types . "ii";
+$pageParams = array_merge($params, [$perPage, $offset]);
 
 $stmt = $conn->prepare($sql);
-
-if ($params) {
-    $stmt->bind_param($types, ...$params);
-}
-
+$stmt->bind_param($pageTypes, ...$pageParams);
 $stmt->execute();
 $regrets = $stmt->get_result();
-$resultCount = $regrets->num_rows;
 
-// Safe text with the searched words highlighted
+// Safe text with searched words highlighted (matches raw text BEFORE HTML escaping
+// so entities like &amp;, &quot;, &lt; are never corrupted by <mark> tags).
 function highlight(string $text, string $term): string
 {
-    $safe = htmlspecialchars($text);
-
     if ($term === "") {
-        return $safe;
+        return htmlspecialchars($text);
     }
 
-    $pattern = "/" . preg_quote(htmlspecialchars($term), "/") . "/iu";
+    $pattern = "/(" . preg_quote($term, "/") . ")/iu";
+    $parts = preg_split($pattern, $text, -1, PREG_SPLIT_DELIM_CAPTURE);
 
-    return preg_replace($pattern, "<mark>$0</mark>", $safe) ?? $safe;
+    if ($parts === false) {
+        return htmlspecialchars($text);
+    }
+
+    $out = "";
+    foreach ($parts as $i => $part) {
+        $safe = htmlspecialchars($part);
+        $out .= ($i % 2 === 1) ? "<mark>" . $safe . "</mark>" : $safe;
+    }
+
+    return $out;
 }
 
 // Link for a category chip (keeps the search words)
@@ -111,6 +141,7 @@ function chip_link(?int $id, string $search): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Explore Regrets | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>
@@ -446,6 +477,25 @@ function chip_link(?int $id, string $search): string
             <?php endwhile; ?>
 
         </section>
+
+        <?php if ($totalPages > 1): ?>
+            <?php
+                $pgParams = [];
+                if ($categoryId !== null) { $pgParams["category"] = $categoryId; }
+                if ($search !== "") { $pgParams["q"] = $search; }
+            ?>
+            <nav class="chips" style="justify-content:center;margin-top:26px;" aria-label="Pagination">
+                <?php if ($currentPageNum > 1): ?>
+                    <a class="chip" href="<?= htmlspecialchars(page_url("regrets.php", $pgParams, $currentPageNum - 1)) ?>">&larr; Prev</a>
+                <?php endif; ?>
+                <?php for ($p = max(1, $currentPageNum - 2); $p <= min($totalPages, $currentPageNum + 2); $p++): ?>
+                    <a class="chip <?= $p === $currentPageNum ? "active" : "" ?>" href="<?= htmlspecialchars(page_url("regrets.php", $pgParams, $p)) ?>"><?= $p ?></a>
+                <?php endfor; ?>
+                <?php if ($currentPageNum < $totalPages): ?>
+                    <a class="chip" href="<?= htmlspecialchars(page_url("regrets.php", $pgParams, $currentPageNum + 1)) ?>">Next &rarr;</a>
+                <?php endif; ?>
+            </nav>
+        <?php endif; ?>
 
     <?php else: ?>
 

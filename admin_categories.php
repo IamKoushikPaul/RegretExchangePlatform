@@ -1,9 +1,11 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/includes/admin_guard.php";
+require_once __DIR__ . "/includes/audit.php";
 
 $messages = [
     "added"   => "Category added.",
@@ -37,7 +39,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     );
                     $stmt->bind_param("ss", $name, $description);
                     $stmt->execute();
+                    $newCatId = (int) $conn->insert_id;
                     $stmt->close();
+                    audit_log($conn, $adminId, "category_add", "category", $newCatId, $name);
                     $result = "added";
                 } elseif ($categoryId && $categoryId > 0) {
                     $stmt = $conn->prepare("
@@ -48,6 +52,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $stmt->bind_param("ssi", $name, $description, $categoryId);
                     $stmt->execute();
                     $stmt->close();
+                    audit_log($conn, $adminId, "category_update", "category", $categoryId, $name);
                     $result = "updated";
                 }
             } elseif ($action === "delete" && $categoryId && $categoryId > 0) {
@@ -65,6 +70,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $stmt->bind_param("i", $categoryId);
                     $stmt->execute();
                     $stmt->close();
+                    audit_log($conn, $adminId, "category_delete", "category", $categoryId, "Deleted unused category");
                     $result = "deleted";
                 }
             }
@@ -99,6 +105,7 @@ $categories = $conn->query("
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Categories | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>

@@ -1101,9 +1101,8 @@ textarea.is-valid {
 
 
 /* ---------- Logo (exchange arrows) + animations ----------
-   The picture is drawn from the data in url() below; it is the same as
-   images/logo.svg. The dots, sparkle and shine move inside the picture
-   itself. To use your own logo, change the url() to ../images/yourlogo.png */
+   The picture is drawn inline as a data URI below.
+   To use your own logo, change the url() to ../images/yourlogo.png */
 .navbar a.logo {
     display: inline-flex;
     align-items: center;

@@ -1,9 +1,19 @@
 <?php
 // Protection against password guessing:
-// after 5 wrong passwords, the account waits 10 minutes.
+// 1. IP-based rate limit (prevents locking out arbitrary user accounts from one IP).
+// 2. Per-account lockout after 5 wrong passwords for 10 minutes.
+
+require_once __DIR__ . "/helpers.php";
 
 const LOGIN_MAX_FAILS    = 5;
 const LOGIN_LOCK_MINUTES = 10;
+const LOGIN_IP_MAX       = 20;   // attempts per IP per 10 minutes
+const LOGIN_IP_WINDOW    = 600;
+
+function login_ip_allowed(): bool
+{
+    return rate_limit_allow("login_ip", LOGIN_IP_MAX, LOGIN_IP_WINDOW);
+}
 
 /**
  * Count one more wrong password for this user.

@@ -5,27 +5,31 @@ $active = function (array $pages) use ($currentPage): string {
     return in_array($currentPage, $pages, true) ? "active" : "";
 };
 
-// Number of unread notifications (shown as a red badge)
-$unreadCount = 0;
+// Number of unread notifications (reuses $unreadCount if the page already computed it)
+if (!isset($unreadCount)) {
+    $unreadCount = 0;
 
-if (isset($_SESSION["user_id"])) {
-    try {
-        if (!isset($conn)) {
-            require_once __DIR__ . "/database.php";
+    if (isset($_SESSION["user_id"])) {
+        try {
+            if (!isset($conn)) {
+                require_once __DIR__ . "/database.php";
+            }
+
+            $notifyStmt = $conn->prepare(
+                "SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0"
+            );
+            $notifyUserId = (int) $_SESSION["user_id"];
+            $notifyStmt->bind_param("i", $notifyUserId);
+            $notifyStmt->execute();
+            $unreadCount = (int) $notifyStmt->get_result()->fetch_row()[0];
+            $notifyStmt->close();
+        } catch (Throwable $e) {
+            $unreadCount = 0;
         }
-
-        $notifyStmt = $conn->prepare(
-            "SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0"
-        );
-        $notifyUserId = (int) $_SESSION["user_id"];
-        $notifyStmt->bind_param("i", $notifyUserId);
-        $notifyStmt->execute();
-        $unreadCount = (int) $notifyStmt->get_result()->fetch_row()[0];
-        $notifyStmt->close();
-    } catch (Throwable $e) {
-        $unreadCount = 0;
     }
 }
+
+require_once __DIR__ . "/csrf.php";
 
 // Admin only: reports that wait for a decision (red badge in the Admin menu)
 $navIsAdmin = ($_SESSION["user_role"] ?? "") === "admin";
@@ -46,9 +50,11 @@ $adminMenuLinks = [
     ["admin_users.php",         "Users"],
     ["admin_stories.php",       "Stories"],
     ["admin_comments.php",      "Comments"],
+    ["admin_feed.php",          "Feed"],
     ["admin_reports.php",       "Reports"],
     ["admin_categories.php",    "Categories"],
     ["admin_announcements.php", "Announcements"],
+    ["admin_logs.php",          "Activity Log"],
 ];
 
 $adminIsOpen = str_starts_with($currentPage, "admin_") && $currentPage !== "admin_login.php";
@@ -140,7 +146,10 @@ if (!function_exists("render_lang_switch")) {
                     </div>
                 </div>
             <?php endif; ?>
-            <a class="nav-button" href="logout.php">Logout</a>
+            <form method="POST" action="logout.php" style="display:inline;margin:0;">
+                <?= csrf_field() ?>
+                <button type="submit" class="nav-button" style="border:none;cursor:pointer;font:inherit;">Logout</button>
+            </form>
         <?php else: ?>
             <a class="nav-button" href="login.php">Login</a>
             <a class="nav-button register" href="register.php">Register</a>

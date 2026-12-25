@@ -46,9 +46,8 @@ Add your project screenshots here.
 
 ### Requirements
 
-- XAMPP
-- PHP
-- MySQL
+- XAMPP (or Apache + PHP **8.0+** with `mysqli`, `mbstring`, `openssl`, `gd`, `curl` enabled)
+- MySQL 5.7+ / MariaDB 10.3+
 - Web Browser
 
 ### Steps
@@ -56,34 +55,25 @@ Add your project screenshots here.
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/IamKoushikPaul/RegretExchangePlatform.git
+   git clone https://github.com/IamKoushikPaul/-RegretExchangePlatform.git
    ```
 
 2. Move the project folder into:
 
    ```text
-   C:\xampp\htdocs\
+   C:\xampp\htdocs\regret-exchange
    ```
 
 3. Start Apache and MySQL from XAMPP Control Panel.
 
-4. Open phpMyAdmin:
+4. Open phpMyAdmin (`http://localhost/phpmyadmin`) and import **`database_schema.sql`** (creates the `regret_exchange` database, all tables including Feed & Admin Audit Logs, and default categories).
 
-   ```text
-   http://localhost/phpmyadmin
-   ```
+5. Configure local secrets (never commit real credentials):
+   - Copy `includes/database.example.php` to `includes/database.php` and fill in your DB credentials (or set `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE` environment variables).
+   - Copy `includes/mail_config.example.php` to `includes/mail_config.php`, fill in SMTP credentials, and generate a random `APP_SECRET` (`php -r "echo bin2hex(random_bytes(32));"`).
+   - Optionally set `GOOGLE_CLIENT_ID` in `includes/google_config.php` for Google Sign-In.
 
-5. Create a database named:
-
-   ```text
-   regret_exchange
-   ```
-
-6. Import the project's database SQL file.
-
-7. Configure the database connection in the project configuration file.
-
-8. Open the project in your browser:
+6. Open the project in your browser:
 
    ```text
    http://localhost/regret-exchange/

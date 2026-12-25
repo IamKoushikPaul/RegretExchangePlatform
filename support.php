@@ -1,9 +1,11 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/includes/notify.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 // JavaScript sends this header. Then we answer with JSON, not a redirect.
 $isAjax = ($_SERVER["HTTP_X_REQUESTED_WITH"] ?? "") === "XMLHttpRequest";
@@ -43,6 +45,15 @@ if (!csrf_valid()) {
         ["ok" => false, "message" => "Your session expired. Please refresh the page."],
         "regret.php?id=" . $regret_id,
         400
+    );
+}
+
+if (!rate_limit_allow("support_ip", 60, 600)) {
+    finish(
+        $isAjax,
+        ["ok" => false, "message" => "Too many requests. Please slow down."],
+        "regret.php?id=" . $regret_id,
+        429
     );
 }
 
@@ -114,7 +125,12 @@ if ($already_supported) {
             );
         }
     } catch (mysqli_sql_exception $e) {
-        // Double click: the support already exists, that is fine
+        if ($e->getCode() !== 1062) {
+            error_log("Support error: " . $e->getMessage());
+            $conn->close();
+            finish($isAjax, ["ok" => false, "message" => "Could not update support. Please try again."], "regret.php?id=" . $regret_id, 500);
+        }
+        // Duplicate click (1062): support already exists
     }
 
     $now_supported = true;

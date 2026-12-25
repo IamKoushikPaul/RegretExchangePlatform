@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 // Already logged in? No need to reset a password
 if (isset($_SESSION["user_id"])) {
@@ -15,7 +16,7 @@ $email = "";
 $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $email = trim($_POST["email"] ?? "");
+    $email = strtolower(trim($_POST["email"] ?? ""));
 
     if (!csrf_valid()) {
         $error = "Your session expired. Please try again.";
@@ -26,6 +27,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         // Same result whether or not the email exists
         $_SESSION["reset_email"] = $email;
+        $_SESSION["reset_email_at"] = time();
 
         $conn->close();
         header("Location: verify_code.php");
@@ -39,6 +41,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Forgot Password | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>

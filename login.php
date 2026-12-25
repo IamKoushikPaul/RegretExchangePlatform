@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 // Already logged in? Go to the dashboard
 if (isset($_SESSION["user_id"])) {
@@ -7,7 +8,9 @@ if (isset($_SESSION["user_id"])) {
     exit;
 }
 require_once __DIR__ . "/includes/database.php";
+require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/includes/login_guard.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 $email = "";
 $error = "";
@@ -38,12 +41,17 @@ if (isset($_GET["google"], $googleMessages[$_GET["google"]])) {
 }
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-   
     $email = trim($_POST["email"] ?? "");
     $password = $_POST["password"] ?? "";
 
-    if ($email === "" || $password === "") {
+    if (!csrf_valid()) {
+        $error = "Your session expired. Please try again.";
+    } elseif (!login_ip_allowed()) {
+        $error = "Too many login attempts from your network. Please try again in a few minutes.";
+    } elseif ($email === "" || $password === "") {
         $error = "Please enter your email and password.";
+    } elseif (strlen($password) > MAX_PASSWORD_BYTES) {
+        $error = "Invalid email or password, or your account is unavailable.";
     } else {
         $sql = "SELECT user_id, name, email, password, role, status,
                        failed_logins,
@@ -73,11 +81,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 // The account decides what they can do afterwards.
                 login_clear_failures($conn, (int) $user["user_id"]);
                 session_regenerate_id(true);
+                csrf_rotate();
 
                 $_SESSION["user_id"] = $user["user_id"];
                 $_SESSION["user_name"] = $user["name"];
                 $_SESSION["user_email"] = $user["email"];
                 $_SESSION["user_role"] = $user["role"];
+                $_SESSION["login_at"] = time();
+                $_SESSION["admin_last_activity"] = time();
 
                 session_write_close();
 
@@ -258,6 +269,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <?php endif; ?>
 
     <form method="POST" action="login.php">
+        <?= csrf_field() ?>
         <label for="email">Email Address</label>
         <input
             type="email"

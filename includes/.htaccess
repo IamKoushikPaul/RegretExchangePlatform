@@ -1,0 +1,2 @@
+# Block all direct HTTP requests to includes/
+Require all denied

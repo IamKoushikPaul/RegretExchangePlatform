@@ -54,10 +54,14 @@
             return;
         }
 
-        google.accounts.id.initialize({
+        var initConfig = {
             client_id: holder.dataset.clientId,
             callback: onCredential
-        });
+        };
+        if (holder.dataset.nonce) {
+            initConfig.nonce = holder.dataset.nonce;
+        }
+        google.accounts.id.initialize(initConfig);
 
         var width = Math.max(200, Math.min(400, holder.parentElement.clientWidth || 320));
         var target = document.getElementById("google-real") || holder;

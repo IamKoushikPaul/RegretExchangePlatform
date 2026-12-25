@@ -1,14 +1,17 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
-
 require_once __DIR__ . "/includes/admin_guard.php";
+require_once __DIR__ . "/includes/notify.php";
+require_once __DIR__ . "/includes/audit.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 $adminId = (int) $_SESSION["user_id"];
 
-// Delete a normal user and everything that belongs to them
+// Delete a normal user and EVERYTHING that belongs to them (including Feed data & files)
 function delete_user_as_admin(mysqli $conn, int $userId): string
 {
     // Only normal users can be deleted, never admins
@@ -24,8 +27,52 @@ function delete_user_as_admin(mysqli $conn, int $userId): string
         return "error";
     }
 
+    $feedFiles = [];
+
     try {
         $conn->begin_transaction();
+
+        // Collect feed images & clean notifications for this user's feed posts
+        $stmt = $conn->prepare("SELECT post_id, image FROM feed_posts WHERE user_id = ?");
+        $stmt->bind_param("i", $userId);
+        $stmt->execute();
+        $fRes = $stmt->get_result();
+        while ($row = $fRes->fetch_assoc()) {
+            notify_cleanup_for_link($conn, "feed.php?post=" . (int) $row["post_id"]);
+            if (!empty($row["image"]) && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $row["image"])) {
+                $feedFiles[] = __DIR__ . "/uploads/feed/" . $row["image"];
+            }
+        }
+        $stmt->close();
+
+        // Clean notifications for this user's regret stories
+        $stmt = $conn->prepare("SELECT regret_id FROM regrets WHERE user_id = ?");
+        $stmt->bind_param("i", $userId);
+        $stmt->execute();
+        $rRes = $stmt->get_result();
+        while ($row = $rRes->fetch_assoc()) {
+            notify_cleanup_for_link($conn, "regret.php?id=" . (int) $row["regret_id"]);
+        }
+        $stmt->close();
+
+        // Likes, comments and saves that others left on this user's feed posts
+        foreach (["feed_likes", "feed_comments", "feed_saves"] as $table) {
+            $stmt = $conn->prepare("
+                DELETE FROM $table
+                WHERE post_id IN (SELECT post_id FROM feed_posts WHERE user_id = ?)
+            ");
+            $stmt->bind_param("i", $userId);
+            $stmt->execute();
+            $stmt->close();
+        }
+
+        // Everything this user did on the feed
+        foreach (["feed_likes", "feed_comments", "feed_saves", "feed_posts"] as $table) {
+            $stmt = $conn->prepare("DELETE FROM $table WHERE user_id = ?");
+            $stmt->bind_param("i", $userId);
+            $stmt->execute();
+            $stmt->close();
+        }
 
         // Comments, votes and reports on this user's stories
         foreach (["comments", "supports", "reports"] as $table) {
@@ -54,20 +101,25 @@ function delete_user_as_admin(mysqli $conn, int $userId): string
         $stmt = $conn->prepare("DELETE FROM users WHERE user_id = ? AND role = 'user'");
         $stmt->bind_param("i", $userId);
         $stmt->execute();
+        $deleted = $stmt->affected_rows === 1;
         $stmt->close();
+
+        if (!$deleted) {
+            throw new RuntimeException("User was not deleted.");
+        }
 
         $conn->commit();
     } catch (Throwable $e) {
         $conn->rollback();
+        error_log("Admin delete user error: " . $e->getMessage());
 
         return "error";
     }
 
-    // Remove the profile picture file too
-    $file = $user["profile_picture"] ?? "";
-
-    if ($file && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $file)) {
-        @unlink(__DIR__ . "/uploads/avatars/" . $file);
+    // Remove the profile picture and feed image files after commit
+    delete_profile_picture($user["profile_picture"] ?? null);
+    foreach ($feedFiles as $path) {
+        @unlink($path);
     }
 
     return "deleted";
@@ -104,6 +156,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     ) {
         if ($action === "delete") {
             $result = delete_user_as_admin($conn, $userId);
+            if ($result === "deleted") {
+                audit_log($conn, $adminId, "user_delete", "user", $userId, "Deleted user and all content");
+            }
         }
     }
 
@@ -128,6 +183,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         if ($stmt->affected_rows > 0) {
             $result = $action === "block" ? "blocked" : "unblocked";
+            audit_log($conn, $adminId, "user_" . $action, "user", $userId, "Status set to " . $newStatus);
         }
 
         $stmt->close();
@@ -158,6 +214,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         if ($stmt->affected_rows > 0) {
             $result = $action === "make_admin" ? "promoted" : "demoted";
+            audit_log($conn, $adminId, "user_" . $action, "user", $userId, "Role changed via admin_users");
         }
 
         $stmt->close();
@@ -185,7 +242,24 @@ $userNumbers = $conn->query("
 $message = $messages[$_GET["msg"] ?? ""] ?? "";
 
 // Get users with their story and comment counts
-$sql = "SELECT
+$whereSql = " FROM users u WHERE 1 = 1";
+$types = "";
+$params = [];
+
+if ($filter !== "all") {
+    $whereSql .= " AND u.status = ?";
+    $types .= "s";
+    $params[] = $filter;
+}
+
+if ($search !== "") {
+    $like = "%" . addcslashes($search, "%_\\") . "%";
+    $whereSql .= " AND (u.name LIKE ? OR u.email LIKE ?)";
+    $types .= "ss";
+    array_push($params, $like, $like);
+}
+
+$baseSelect = "SELECT
             u.user_id,
             u.name,
             u.email,
@@ -196,27 +270,9 @@ $sql = "SELECT
             (SELECT COUNT(*) FROM regrets r
               WHERE r.user_id = u.user_id) AS regret_count,
             (SELECT COUNT(*) FROM comments c
-              WHERE c.user_id = u.user_id) AS comment_count
-        FROM users u
-        WHERE 1 = 1";
-
-$types = "";
-$params = [];
-
-if ($filter !== "all") {
-    $sql .= " AND u.status = ?";
-    $types .= "s";
-    $params[] = $filter;
-}
-
-if ($search !== "") {
-    $like = "%" . addcslashes($search, "%_\\") . "%";
-    $sql .= " AND (u.name LIKE ? OR u.email LIKE ?)";
-    $types .= "ss";
-    array_push($params, $like, $like);
-}
-
-$sql .= " ORDER BY u.created_at DESC LIMIT 200";
+              WHERE c.user_id = u.user_id) AS comment_count"
+    . $whereSql
+    . " ORDER BY u.created_at DESC";
 
 // Download the list as a CSV file (opens in Excel)
 if (($_GET["export"] ?? "") === "csv") {
@@ -227,7 +283,7 @@ if (($_GET["export"] ?? "") === "csv") {
         return preg_match('/^[=+\-@\t\r]/', $value) ? "'" . $value : $value;
     };
 
-    $exportStmt = $conn->prepare(str_replace(" LIMIT 200", "", $sql));
+    $exportStmt = $conn->prepare($baseSelect);
 
     if ($params) {
         $exportStmt->bind_param($types, ...$params);
@@ -235,6 +291,8 @@ if (($_GET["export"] ?? "") === "csv") {
 
     $exportStmt->execute();
     $exportRows = $exportStmt->get_result();
+
+    audit_log($conn, $adminId, "users_export_csv", "user", null, "Filter: " . $filter);
 
     header("Content-Type: text/csv; charset=utf-8");
     header("Content-Disposition: attachment; filename=users-" . date("Y-m-d") . ".csv");
@@ -258,16 +316,33 @@ if (($_GET["export"] ?? "") === "csv") {
     }
 
     fclose($out);
+    $exportStmt->close();
     $conn->close();
     exit;
 }
 
-$stmt = $conn->prepare($sql);
-
+// Pagination
+$perPage = 25;
+$pageNum = max(1, (int) (filter_input(INPUT_GET, "page", FILTER_VALIDATE_INT) ?: 1));
+$countStmt = $conn->prepare("SELECT COUNT(*)" . $whereSql);
 if ($params) {
-    $stmt->bind_param($types, ...$params);
+    $countStmt->bind_param($types, ...$params);
 }
+$countStmt->execute();
+$filteredTotal = (int) $countStmt->get_result()->fetch_row()[0];
+$countStmt->close();
 
+$totalPages = max(1, (int) ceil($filteredTotal / $perPage));
+if ($pageNum > $totalPages) {
+    $pageNum = $totalPages;
+}
+$offset = ($pageNum - 1) * $perPage;
+
+$pageTypes = $types . "ii";
+$pageParams = array_merge($params, [$perPage, $offset]);
+
+$stmt = $conn->prepare($baseSelect . " LIMIT ? OFFSET ?");
+$stmt->bind_param($pageTypes, ...$pageParams);
 $stmt->execute();
 $users = $stmt->get_result();
 ?>
@@ -277,6 +352,7 @@ $users = $stmt->get_result();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin User Management | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>
@@ -780,6 +856,20 @@ $users = $stmt->get_result();
             </table>
         </div>
 
+        <?php if ($totalPages > 1): ?>
+            <nav class="filter-tabs" style="justify-content:center;margin-top:20px;" aria-label="Pagination">
+                <?php if ($pageNum > 1): ?>
+                    <a href="<?= htmlspecialchars(page_url("admin_users.php", ["status" => $filter, "q" => $search], $pageNum - 1)) ?>">&larr; Prev</a>
+                <?php endif; ?>
+                <?php for ($p = max(1, $pageNum - 2); $p <= min($totalPages, $pageNum + 2); $p++): ?>
+                    <a class="<?= $p === $pageNum ? "active" : "" ?>" href="<?= htmlspecialchars(page_url("admin_users.php", ["status" => $filter, "q" => $search], $p)) ?>"><?= $p ?></a>
+                <?php endfor; ?>
+                <?php if ($pageNum < $totalPages): ?>
+                    <a href="<?= htmlspecialchars(page_url("admin_users.php", ["status" => $filter, "q" => $search], $pageNum + 1)) ?>">Next &rarr;</a>
+                <?php endif; ?>
+            </nav>
+        <?php endif; ?>
+
     <?php else: ?>
 
         <p>No users found.</p>
@@ -791,7 +881,7 @@ $users = $stmt->get_result();
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
+    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
 </footer>
 
 <script src="js/ui.js"></script>

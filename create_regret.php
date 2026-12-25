@@ -1,8 +1,10 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
@@ -36,6 +38,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if (!csrf_valid()) {
         $error = "Your session expired. Please try again.";
+    } elseif (!rate_limit_allow("create_regret_ip", 10, 3600)) {
+        $error = "You have posted several stories recently. Please try again later.";
     } elseif (
         $title === "" ||
         $categoryId === "" ||
@@ -122,6 +126,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Share Your Regret | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>

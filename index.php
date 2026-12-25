@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 // Logged-in users go straight to their dashboard
 if (isset($_SESSION["user_id"])) {
@@ -140,8 +141,8 @@ $statSupports = (int) $conn->query(
     "SELECT COUNT(*) AS c FROM supports"
 )->fetch_assoc()["c"];
 
-// Where the "Share Your Regret" buttons should go
-$shareLink = isset($_SESSION["user_id"]) ? "create_regret.php" : "register.php";
+// Where the "Share Your Regret" buttons should go (guests only; logged-in users redirect above)
+$shareLink = "register.php";
 ?>
 <!DOCTYPE html>
 <html lang="en">

@@ -1,9 +1,11 @@
 <?php
 // Opens a notification: marks it as read, then goes to the story or post it is about.
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/notify.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
@@ -15,9 +17,10 @@ $id     = filter_input(INPUT_GET, "id", FILTER_VALIDATE_INT);
 $target = "notifications.php";
 
 if ($id) {
-    notify_ensure_link_column($conn);
+    $hasLinkCol = db_has_column($conn, "notifications", "link");
+    $linkSelect = $hasLinkCol ? "link," : "NULL AS link,";
 
-    $stmt = $conn->prepare("SELECT message, link, created_at FROM notifications WHERE notification_id = ? AND user_id = ?");
+    $stmt = $conn->prepare("SELECT message, {$linkSelect} created_at FROM notifications WHERE notification_id = ? AND user_id = ?");
     $stmt->bind_param("ii", $id, $userId);
     $stmt->execute();
     $note = $stmt->get_result()->fetch_assoc();
@@ -37,7 +40,7 @@ if ($id) {
                 notify_guess_link($conn, $userId, $note["message"], $note["created_at"])
             );
 
-            if ($link !== null) {
+            if ($link !== null && $hasLinkCol) {
                 $stmt = $conn->prepare("UPDATE notifications SET link = ? WHERE notification_id = ? AND user_id = ?");
                 $stmt->bind_param("sii", $link, $id, $userId);
                 $stmt->execute();

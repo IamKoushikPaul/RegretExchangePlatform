@@ -1,12 +1,14 @@
 <?php
 // All Feed actions that run in the background (no page reload).
 // Answers with JSON.
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/includes/feed_lib.php";
 require_once __DIR__ . "/includes/notify.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 header("Content-Type: application/json; charset=utf-8");
 
@@ -19,6 +21,16 @@ function out(array $data, int $status = 200): void
 
 if (!isset($_SESSION["user_id"])) {
     out(["ok" => false, "login" => true, "message" => "Please log in."], 401);
+}
+
+// Detect POST body exceeding post_max_size (PHP empties $_POST and $_FILES)
+if (
+    $_SERVER["REQUEST_METHOD"] === "POST"
+    && empty($_POST)
+    && empty($_FILES)
+    && (int) ($_SERVER["CONTENT_LENGTH"] ?? 0) > 0
+) {
+    out(["ok" => false, "message" => "The uploaded request is too large."], 413);
 }
 
 $userId   = (int) $_SESSION["user_id"];
@@ -161,14 +173,21 @@ try {
                 $bg = ""; // a coloured card is only for posts without a photo
             }
 
-            feed_ensure_columns($conn);
-
-            $stmt = $conn->prepare("
-                INSERT INTO feed_posts
-                    (user_id, caption, image, overlay_text, overlay_pos, overlay_style, mood, bg)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ");
-            $stmt->bind_param("isssssss", $userId, $caption, $image, $overlay, $pos, $style, $mood, $bg);
+            if (feed_has_mood_columns($conn)) {
+                $stmt = $conn->prepare("
+                    INSERT INTO feed_posts
+                        (user_id, caption, image, overlay_text, overlay_pos, overlay_style, mood, bg)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ");
+                $stmt->bind_param("isssssss", $userId, $caption, $image, $overlay, $pos, $style, $mood, $bg);
+            } else {
+                $stmt = $conn->prepare("
+                    INSERT INTO feed_posts
+                        (user_id, caption, image, overlay_text, overlay_pos, overlay_style)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                ");
+                $stmt->bind_param("isssss", $userId, $caption, $image, $overlay, $pos, $style);
+            }
             $stmt->execute();
             $newId = (int) $conn->insert_id;
             $stmt->close();
@@ -180,6 +199,9 @@ try {
 
         // ---------- "Helpful" on a regret story ----------
         case "helpful":
+            if (!rate_limit_allow("feed_react_ip", 90, 600)) {
+                out(["ok" => false, "message" => "Too many actions. Please slow down."], 429);
+            }
             $regretId = (int) ($_POST["regret_id"] ?? 0);
 
             $stmt = $conn->prepare("SELECT user_id FROM regrets WHERE regret_id = ? AND status = 'published'");
@@ -218,6 +240,9 @@ try {
 
         // ---------- Like / unlike ----------
         case "like":
+            if (!rate_limit_allow("feed_react_ip", 90, 600)) {
+                out(["ok" => false, "message" => "Too many actions. Please slow down."], 429);
+            }
             $owner = post_owner($conn, $postId);
 
             if ($owner === null) {
@@ -253,6 +278,9 @@ try {
 
         // ---------- Save / unsave ----------
         case "save":
+            if (!rate_limit_allow("feed_react_ip", 90, 600)) {
+                out(["ok" => false, "message" => "Too many actions. Please slow down."], 429);
+            }
             if (post_owner($conn, $postId) === null) {
                 out(["ok" => false, "message" => "This post is no longer available."], 404);
             }
@@ -274,6 +302,10 @@ try {
 
         // ---------- Comments: list ----------
         case "comments":
+            if (!$isAdmin && post_owner($conn, $postId) === null) {
+                out(["ok" => false, "message" => "This post is no longer available."], 404);
+            }
+
             $stmt = $conn->prepare("
                 SELECT c.comment_id, c.comment_text, c.user_id,
                        TIMESTAMPDIFF(SECOND, c.created_at, NOW()) AS seconds_ago,
@@ -307,6 +339,9 @@ try {
 
         // ---------- Comments: add ----------
         case "comment_add":
+            if (!rate_limit_allow("feed_comment_ip", 30, 600)) {
+                out(["ok" => false, "message" => "You are commenting too quickly. Please wait a moment."], 429);
+            }
             $text  = trim($_POST["comment_text"] ?? "");
             $owner = post_owner($conn, $postId);
 
@@ -394,11 +429,20 @@ try {
                 out(["ok" => false, "message" => "You cannot delete this post."], 403);
             }
 
-            foreach (["feed_likes", "feed_comments", "feed_saves", "feed_posts"] as $table) {
-                $stmt = $conn->prepare("DELETE FROM $table WHERE post_id = ?");
-                $stmt->bind_param("i", $postId);
-                $stmt->execute();
-                $stmt->close();
+            $conn->begin_transaction();
+            try {
+                foreach (["feed_likes", "feed_comments", "feed_saves", "feed_posts"] as $table) {
+                    $stmt = $conn->prepare("DELETE FROM $table WHERE post_id = ?");
+                    $stmt->bind_param("i", $postId);
+                    $stmt->execute();
+                    $stmt->close();
+                }
+
+                notify_cleanup_for_link($conn, "feed.php?post=" . $postId);
+                $conn->commit();
+            } catch (Throwable $txErr) {
+                $conn->rollback();
+                throw $txErr;
             }
 
             feed_delete_image($post["image"]);
@@ -409,11 +453,10 @@ try {
             out(["ok" => false, "message" => "Unknown action."], 400);
     }
 } catch (Throwable $e) {
-    // The real reason goes to the PHP error log (XAMPP: php/logs/php_error_log)
     error_log("Feed error: " . $e->getMessage());
 
     out([
         "ok"      => false,
-        "message" => "Something went wrong. Did you run feed_setup.sql (or feed_update.sql) in phpMyAdmin?",
+        "message" => "Something went wrong. Please try again later.",
     ], 500);
 }

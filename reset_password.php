@@ -1,24 +1,31 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
+
+if (isset($_SESSION["user_id"])) {
+    header("Location: dashboard.php");
+    exit;
+}
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 // The user must have verified the code in the last 10 minutes
-$userId = null;
-
 if (
-    isset($_SESSION["reset_user_id"], $_SESSION["reset_verified_at"]) &&
-    time() - (int) $_SESSION["reset_verified_at"] <= 600
+    !isset($_SESSION["reset_user_id"], $_SESSION["reset_verified_at"]) ||
+    time() - (int) $_SESSION["reset_verified_at"] > 600
 ) {
-    $userId = (int) $_SESSION["reset_user_id"];
-} else {
     unset($_SESSION["reset_user_id"], $_SESSION["reset_verified_at"]);
+    $conn->close();
+    header("Location: forgot_password.php");
+    exit;
 }
 
+$userId = (int) $_SESSION["reset_user_id"];
 $error = "";
 
-if ($userId !== null && $_SERVER["REQUEST_METHOD"] === "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $password = $_POST["password"] ?? "";
     $confirmPassword = $_POST["confirm_password"] ?? "";
 
@@ -26,24 +33,38 @@ if ($userId !== null && $_SERVER["REQUEST_METHOD"] === "POST") {
         $error = "Your session expired. Please try again.";
     } elseif (strlen($password) < 8) {
         $error = "Password must be at least 8 characters.";
+    } elseif (strlen($password) > MAX_PASSWORD_BYTES) {
+        $error = "Password cannot exceed " . MAX_PASSWORD_BYTES . " characters.";
     } elseif ($password !== $confirmPassword) {
         $error = "Passwords do not match.";
     } else {
         $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
-        $stmt = $conn->prepare("
-            UPDATE users
-            SET password = ?,
-                failed_logins = 0,
-                locked_until = NULL
-            WHERE user_id = ? AND status = 'active'
-        ");
+        if (db_has_column($conn, "users", "password_changed_at")) {
+            $stmt = $conn->prepare("
+                UPDATE users
+                SET password = ?,
+                    failed_logins = 0,
+                    locked_until = NULL,
+                    password_changed_at = NOW()
+                WHERE user_id = ? AND status = 'active'
+            ");
+        } else {
+            $stmt = $conn->prepare("
+                UPDATE users
+                SET password = ?,
+                    failed_logins = 0,
+                    locked_until = NULL
+                WHERE user_id = ? AND status = 'active'
+            ");
+        }
         $stmt->bind_param("si", $hashedPassword, $userId);
 
         if ($stmt->execute()) {
             $stmt->close();
 
             unset($_SESSION["reset_user_id"], $_SESSION["reset_verified_at"]);
+            csrf_rotate();
 
             $conn->close();
             header("Location: login.php?reset=1");
@@ -61,6 +82,7 @@ if ($userId !== null && $_SERVER["REQUEST_METHOD"] === "POST") {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reset Password | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>

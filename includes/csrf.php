@@ -1,5 +1,5 @@
 <?php
-// Simple CSRF protection. Call session_start() before using these.
+// CSRF protection. Call start_secure_session() / session_start() before using these.
 
 function csrf_token(): string
 {
@@ -7,6 +7,12 @@ function csrf_token(): string
         $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
     }
 
+    return $_SESSION["csrf_token"];
+}
+
+function csrf_rotate(): string
+{
+    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
     return $_SESSION["csrf_token"];
 }
 
@@ -19,5 +25,6 @@ function csrf_field(): string
 function csrf_valid(): bool
 {
     return isset($_POST["csrf_token"], $_SESSION["csrf_token"])
+        && is_string($_POST["csrf_token"])
         && hash_equals($_SESSION["csrf_token"], $_POST["csrf_token"]);
 }

@@ -1,94 +1,15 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
     exit;
 }
-
-// ---------- Profile picture upload ----------
-const AVATAR_DIR       = __DIR__ . "/uploads/avatars/";
-const AVATAR_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
-
-// Returns the saved file name, or null if no file was chosen.
-// If something is wrong, $error is filled with a message.
-function save_profile_picture(array $file, string &$error): ?string
-{
-    $code = $file["error"] ?? UPLOAD_ERR_NO_FILE;
-
-    if ($code === UPLOAD_ERR_NO_FILE) {
-        return null;
-    }
-
-    if ($code === UPLOAD_ERR_INI_SIZE || $code === UPLOAD_ERR_FORM_SIZE) {
-        $error = "Profile picture must be 2 MB or smaller.";
-        return null;
-    }
-
-    if ($code !== UPLOAD_ERR_OK) {
-        $error = "Profile picture upload failed. Please try again.";
-        return null;
-    }
-
-    if ($file["size"] > AVATAR_MAX_BYTES) {
-        $error = "Profile picture must be 2 MB or smaller.";
-        return null;
-    }
-
-    if (!is_uploaded_file($file["tmp_name"])) {
-        $error = "Invalid upload.";
-        return null;
-    }
-
-    // Check the real file content, not the file name
-    $info = @getimagesize($file["tmp_name"]);
-    $allowed = [
-        IMAGETYPE_JPEG => "jpg",
-        IMAGETYPE_PNG  => "png",
-        IMAGETYPE_WEBP => "webp",
-    ];
-
-    if (!$info || !isset($allowed[$info[2]])) {
-        $error = "Profile picture must be a JPG, PNG or WEBP image.";
-        return null;
-    }
-
-    if (!is_dir(AVATAR_DIR)) {
-        mkdir(AVATAR_DIR, 0755, true);
-    }
-
-    // Never let PHP run inside the upload folder
-    $htaccess = AVATAR_DIR . ".htaccess";
-    if (!file_exists($htaccess)) {
-        file_put_contents(
-            $htaccess,
-            "<FilesMatch \"\\.(php|phtml|phar)$\">\n" .
-            "    Require all denied\n" .
-            "</FilesMatch>\n"
-        );
-    }
-
-    // Random name, so users cannot overwrite each other's files
-    $fileName = bin2hex(random_bytes(16)) . "." . $allowed[$info[2]];
-
-    if (!move_uploaded_file($file["tmp_name"], AVATAR_DIR . $fileName)) {
-        $error = "Could not save the profile picture.";
-        return null;
-    }
-
-    return $fileName;
-}
-
-function delete_profile_picture(?string $fileName): void
-{
-    if ($fileName && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $fileName)) {
-        @unlink(AVATAR_DIR . $fileName);
-    }
-}
-// --------------------------------------------
 
 $userId = (int) $_SESSION["user_id"];
 $error = "";
@@ -171,15 +92,13 @@ $stmt->close();
 
 if (!$user) {
     $conn->close();
-    session_destroy();
+    destroy_session_and_cookie();
     header("Location: login.php");
     exit;
 }
 
 $pictureFile = $user["profile_picture"] ?? "";
-$avatarUrl = preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $pictureFile)
-    ? "uploads/avatars/" . $pictureFile
-    : null;
+$avatarUrl = safe_avatar_url($pictureFile);
 $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
 ?>
 <!DOCTYPE html>
@@ -188,6 +107,7 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Profile | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/inner-pages.css">
     <link rel="stylesheet" href="css/theme.css">
@@ -536,8 +456,8 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
 </head>
 <body>
 
-<?php require __DIR__ . "/includes/navbar.php"; ?>
 <?php require __DIR__ . "/includes/page_bg.php"; ?>
+<?php require __DIR__ . "/includes/navbar.php"; ?>
 
 <main class="ep-wrap">
 
@@ -569,15 +489,16 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
                 <div class="ep-cover"></div>
 
                 <div class="ep-side-body">
-                    <div class="ep-avatar" id="epAvatar">
+                    <div class="ep-avatar avatar-big" id="epAvatar">
                         <img
+                            class="avatar-img"
                             id="epImg"
                             src="<?= $avatarUrl ? htmlspecialchars($avatarUrl) : "" ?>"
                             data-original="<?= $avatarUrl ? htmlspecialchars($avatarUrl) : "" ?>"
                             alt="Your profile picture"
                             <?= $avatarUrl ? "" : "hidden" ?>
                         >
-                        <span id="epInitial" <?= $avatarUrl ? "hidden" : "" ?>>
+                        <span class="avatar-initial" id="epInitial" <?= $avatarUrl ? "hidden" : "" ?>>
                             <?= htmlspecialchars($initial) ?>
                         </span>
                     </div>
@@ -598,6 +519,7 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
                             type="file"
                             id="profile_picture"
                             name="profile_picture"
+                            data-avatar-preview
                             accept="image/jpeg,image/png,image/webp"
                         >
 
@@ -607,14 +529,14 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
 
                         <?php if ($avatarUrl): ?>
                             <label class="ep-btn danger ep-remove">
-                                <input type="checkbox" name="remove_picture" value="1" id="removePic">
+                                <input type="checkbox" name="remove_picture" value="1" id="removePic" data-remove-photo>
                                 <span class="off">Remove photo</span>
                                 <span class="on">Undo remove</span>
                             </label>
                         <?php endif; ?>
                     </div>
 
-                    <p class="ep-photo-note" id="epNote">
+                    <p class="ep-photo-note photo-note" id="epNote">
                         JPG, PNG or WEBP, up to 2 MB.
                     </p>
                 </div>
@@ -688,105 +610,11 @@ $initial = mb_strtoupper(mb_substr($user["name"], 0, 1)) ?: "U";
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
+    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
 </footer>
 
 <script src="js/validation.js"></script>
-<script>
-// Live photo preview: choose a photo or press "Remove photo" and the big
-// picture changes at once. The server still checks everything again.
-(function () {
-    "use strict";
-
-    var input    = document.getElementById("profile_picture");
-    var remove   = document.getElementById("removePic");
-    var image    = document.getElementById("epImg");
-    var initial  = document.getElementById("epInitial");
-    var note     = document.getElementById("epNote");
-    var original = image.getAttribute("data-original") || "";
-    var defaultNote = note.textContent.trim();
-    var objectUrl = null;
-    var TYPES = ["image/jpeg", "image/png", "image/webp"];
-    var MAX = 2 * 1024 * 1024;
-
-    function show(src) {
-        if (src) {
-            image.src = src;
-            image.hidden = false;
-            initial.hidden = true;
-        } else {
-            image.removeAttribute("src");
-            image.hidden = true;
-            initial.hidden = false;
-        }
-    }
-
-    function say(text, kind) {
-        note.textContent = text;
-        note.className = "ep-photo-note" + (kind ? " " + kind : "");
-    }
-
-    function freeUrl() {
-        if (objectUrl) {
-            URL.revokeObjectURL(objectUrl);
-            objectUrl = null;
-        }
-    }
-
-    function currentOriginal() {
-        return remove && remove.checked ? "" : original;
-    }
-
-    input.addEventListener("change", function () {
-        var file = input.files && input.files[0];
-
-        freeUrl();
-
-        if (!file) {
-            show(currentOriginal());
-            say(defaultNote, "");
-            return;
-        }
-
-        if (TYPES.indexOf(file.type) === -1) {
-            input.value = "";
-            show(currentOriginal());
-            say("Please choose a JPG, PNG or WEBP image.", "bad");
-            return;
-        }
-
-        if (file.size > MAX) {
-            input.value = "";
-            show(currentOriginal());
-            say("This photo is too big. The limit is 2 MB.", "bad");
-            return;
-        }
-
-        objectUrl = URL.createObjectURL(file);
-        show(objectUrl);
-        say(file.name + " (" + Math.round(file.size / 1024) + " KB). Press Save Changes to keep it.", "");
-
-        // A new photo replaces the old one, so "remove" is not needed
-        if (remove) {
-            remove.checked = false;
-        }
-    });
-
-    if (remove) {
-        remove.addEventListener("change", function () {
-            if (remove.checked) {
-                input.value = "";
-                freeUrl();
-                show("");
-                say("Your photo will be removed when you press Save Changes.", "warn");
-            } else {
-                show(original);
-                say(defaultNote, "");
-            }
-        });
-    }
-})();
-</script>
+<script src="js/avatar-preview.js"></script>
 </body>
 </html>
 <?php

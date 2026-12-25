@@ -1,10 +1,12 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
-
 require_once __DIR__ . "/includes/admin_guard.php";
+require_once __DIR__ . "/includes/audit.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 // Which comments to show: all, visible or hidden
 $filter = $_GET["status"] ?? "all";
@@ -36,6 +38,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             if ($stmt->execute()) {
                 $result = $newStatus;
+                audit_log($conn, $adminId, "comment_" . $action, "comment", $commentId, "Status set to " . $newStatus);
             }
             $stmt->close();
         } elseif ($action === "delete") {
@@ -44,8 +47,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             );
             $stmt->bind_param("i", $commentId);
 
-            if ($stmt->execute()) {
+            if ($stmt->execute() && $stmt->affected_rows === 1) {
                 $result = "deleted";
+                audit_log($conn, $adminId, "comment_delete", "comment", $commentId, "Deleted story comment");
             }
             $stmt->close();
         }
@@ -70,7 +74,31 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 $message = $messages[$_GET["msg"] ?? ""] ?? "";
 
-// Get comments (newest first)
+// Get comments (newest first, paginated)
+$whereSql = " FROM comments c
+              JOIN users u ON c.user_id = u.user_id
+              JOIN regrets r ON c.regret_id = r.regret_id";
+if ($filter !== "all") {
+    $whereSql .= " WHERE c.status = ?";
+}
+
+$perPage = 25;
+$pageNum = max(1, (int) (filter_input(INPUT_GET, "page", FILTER_VALIDATE_INT) ?: 1));
+
+$countStmt = $conn->prepare("SELECT COUNT(*)" . $whereSql);
+if ($filter !== "all") {
+    $countStmt->bind_param("s", $filter);
+}
+$countStmt->execute();
+$totalRows = (int) $countStmt->get_result()->fetch_row()[0];
+$countStmt->close();
+
+$totalPages = max(1, (int) ceil($totalRows / $perPage));
+if ($pageNum > $totalPages) {
+    $pageNum = $totalPages;
+}
+$offset = ($pageNum - 1) * $perPage;
+
 $sql = "SELECT
             c.comment_id,
             c.comment_text,
@@ -78,21 +106,15 @@ $sql = "SELECT
             c.created_at,
             u.name AS commenter_name,
             r.regret_id,
-            r.title AS story_title
-        FROM comments c
-        JOIN users u ON c.user_id = u.user_id
-        JOIN regrets r ON c.regret_id = r.regret_id";
-
-if ($filter !== "all") {
-    $sql .= " WHERE c.status = ?";
-}
-
-$sql .= " ORDER BY c.created_at DESC LIMIT 200";
+            r.title AS story_title"
+     . $whereSql
+     . " ORDER BY c.created_at DESC LIMIT ? OFFSET ?";
 
 $stmt = $conn->prepare($sql);
-
 if ($filter !== "all") {
-    $stmt->bind_param("s", $filter);
+    $stmt->bind_param("sii", $filter, $perPage, $offset);
+} else {
+    $stmt->bind_param("ii", $perPage, $offset);
 }
 
 $stmt->execute();
@@ -104,6 +126,7 @@ $comments = $stmt->get_result();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Comment Management | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 
     <style>
@@ -297,6 +320,20 @@ $comments = $stmt->get_result();
 
         <?php endwhile; ?>
 
+        <?php if ($totalPages > 1): ?>
+            <nav class="filter-tabs" style="justify-content:center;margin-top:20px;" aria-label="Pagination">
+                <?php if ($pageNum > 1): ?>
+                    <a href="<?= htmlspecialchars(page_url("admin_comments.php", ["status" => $filter], $pageNum - 1)) ?>">&larr; Prev</a>
+                <?php endif; ?>
+                <?php for ($p = max(1, $pageNum - 2); $p <= min($totalPages, $pageNum + 2); $p++): ?>
+                    <a class="<?= $p === $pageNum ? "active" : "" ?>" href="<?= htmlspecialchars(page_url("admin_comments.php", ["status" => $filter], $p)) ?>"><?= $p ?></a>
+                <?php endfor; ?>
+                <?php if ($pageNum < $totalPages): ?>
+                    <a href="<?= htmlspecialchars(page_url("admin_comments.php", ["status" => $filter], $pageNum + 1)) ?>">Next &rarr;</a>
+                <?php endif; ?>
+            </nav>
+        <?php endif; ?>
+
     <?php else: ?>
 
         <p>No comments found.</p>
@@ -308,7 +345,7 @@ $comments = $stmt->get_result();
 
 <footer class="footer">
     <p>Learn from mistakes. Grow from experiences.</p>
-    <p>&copy; 2026 Regret Exchange</p>
+    <p>&copy; <?= date("Y") ?> Regret Exchange</p>
 </footer>
 
 </body>

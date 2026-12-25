@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
@@ -61,6 +62,7 @@ $emptyText = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Feed | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/feed.css?v=<?= @filemtime(__DIR__ . "/css/feed.css") ?: 1 ?>">
 </head>
@@ -76,10 +78,8 @@ $emptyText = [
         <?php if ($setupNeeded): ?>
             <div class="fd-card fd-empty">
                 <div class="fd-empty-icon">🛠️</div>
-                <h3>One last step</h3>
-                <p>The Feed tables are not in your database yet. Open phpMyAdmin, choose the
-                   <b>regret_exchange</b> database, open the <b>SQL</b> tab, paste the content of
-                   <b>feed_setup.sql</b> and press <b>Go</b>. Then refresh this page.</p>
+                <h3>Feed temporarily unavailable</h3>
+                <p>The community feed is currently unavailable. Please try again later or contact the site administrator.</p>
             </div>
         <?php else: ?>
 

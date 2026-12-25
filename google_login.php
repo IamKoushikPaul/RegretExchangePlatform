@@ -5,12 +5,14 @@
 // 3. Logs the user in.
 // Admin accounts can NOT use Google: they sign in with email and password.
 
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/includes/google_config.php";
 require_once __DIR__ . "/includes/login_guard.php";
+require_once __DIR__ . "/includes/helpers.php";
 require_once __DIR__ . "/includes/send_mail.php";
 
 function google_fail(string $code): void
@@ -72,6 +74,13 @@ if (!csrf_valid()) {
     google_fail("csrf");
 }
 
+if (!rate_limit_allow("google_ip", 20, 600)) {
+    google_fail("failed");
+}
+
+$expectedNonce = $_SESSION["google_nonce"] ?? "";
+unset($_SESSION["google_nonce"]);
+
 $credential = trim($_POST["credential"] ?? "");
 
 if ($credential === "" || strlen($credential) > 4096) {
@@ -93,10 +102,13 @@ $issuerOk = in_array(
     true
 );
 $verified = in_array($info["email_verified"] ?? false, [true, "true"], true);
+$nonceOk = $expectedNonce === ""
+    || (isset($info["nonce"]) && is_string($info["nonce"]) && hash_equals($expectedNonce, $info["nonce"]));
 
 if (
     ($info["aud"] ?? "") !== GOOGLE_CLIENT_ID ||   // made for our website
     !$issuerOk ||
+    !$nonceOk ||
     (int) ($info["exp"] ?? 0) < time() ||          // not expired
     !$verified ||                                  // Google checked the email
     empty($info["email"])
@@ -114,10 +126,13 @@ if ($name === "") {
 $name = mb_substr($name, 0, 100);
 
 // ---------- Find the user, or create a new account ----------
-function find_user(mysqli $conn, string $email): ?array
+$hasVerifyCol = db_has_column($conn, "users", "email_verified");
+
+function find_user(mysqli $conn, string $email, bool $hasVerifyCol): ?array
 {
+    $cols = "user_id, name, email, role, status" . ($hasVerifyCol ? ", email_verified" : "");
     $stmt = $conn->prepare("
-        SELECT user_id, name, email, role, status
+        SELECT $cols
         FROM users
         WHERE email = ?
         LIMIT 1
@@ -130,7 +145,7 @@ function find_user(mysqli $conn, string $email): ?array
     return $row ?: null;
 }
 
-$user = find_user($conn, $email);
+$user = find_user($conn, $email, $hasVerifyCol);
 
 if (!$user) {
     // New person: create the account. The password is a long random one
@@ -139,10 +154,17 @@ if (!$user) {
     $newAccount = false;
 
     try {
-        $stmt = $conn->prepare("
-            INSERT INTO users (name, email, password)
-            VALUES (?, ?, ?)
-        ");
+        if ($hasVerifyCol) {
+            $stmt = $conn->prepare("
+                INSERT INTO users (name, email, password, email_verified)
+                VALUES (?, ?, ?, 1)
+            ");
+        } else {
+            $stmt = $conn->prepare("
+                INSERT INTO users (name, email, password)
+                VALUES (?, ?, ?)
+            ");
+        }
         $stmt->bind_param("sss", $name, $email, $randomPassword);
         $stmt->execute();
         $stmt->close();
@@ -160,7 +182,7 @@ if (!$user) {
         send_welcome_email($email, $name);
     }
 
-    $user = find_user($conn, $email);
+    $user = find_user($conn, $email, $hasVerifyCol);
 }
 
 if (!$user) {
@@ -177,14 +199,39 @@ if ($user["role"] === "admin") {
     google_fail("admin");
 }
 
+// Prevent account pre-hijacking: if an attacker pre-registered this email
+// without verifying it, replace the unverified password and mark verified.
+if ($hasVerifyCol && (int) ($user["email_verified"] ?? 0) === 0) {
+    $randomPassword = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+    $uid = (int) $user["user_id"];
+    if (db_has_column($conn, "users", "password_changed_at")) {
+        $stmt = $conn->prepare(
+            "UPDATE users
+             SET password = ?, email_verified = 1,
+                 email_verify_token_hash = NULL, email_verify_expires = NULL,
+                 password_changed_at = NOW()
+             WHERE user_id = ? AND role = 'user'"
+        );
+    } else {
+        $stmt = $conn->prepare(
+            "UPDATE users SET password = ?, email_verified = 1 WHERE user_id = ? AND role = 'user'"
+        );
+    }
+    $stmt->bind_param("si", $randomPassword, $uid);
+    $stmt->execute();
+    $stmt->close();
+}
+
 // ---------- Log in ----------
 login_clear_failures($conn, (int) $user["user_id"]);
 session_regenerate_id(true);
+csrf_rotate();
 
 $_SESSION["user_id"] = $user["user_id"];
 $_SESSION["user_name"] = $user["name"];
 $_SESSION["user_email"] = $user["email"];
 $_SESSION["user_role"] = $user["role"];
+$_SESSION["login_at"] = time();
 
 session_write_close();
 $conn->close();

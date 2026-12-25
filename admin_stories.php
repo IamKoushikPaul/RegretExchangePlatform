@@ -1,13 +1,17 @@
 <?php
-session_start();
+require_once __DIR__ . "/includes/session.php";
+start_secure_session();
 
 require_once __DIR__ . "/includes/database.php";
 require_once __DIR__ . "/includes/csrf.php";
 require_once __DIR__ . "/includes/admin_guard.php";
+require_once __DIR__ . "/includes/notify.php";
+require_once __DIR__ . "/includes/audit.php";
+require_once __DIR__ . "/includes/helpers.php";
 
 // Delete a story for good (with its comments, votes and reports)
 // and tell the author about it
-function delete_story_as_admin(mysqli $conn, int $regretId): string
+function delete_story_as_admin(mysqli $conn, int $regretId, int $adminId): string
 {
     $stmt = $conn->prepare("SELECT user_id, title FROM regrets WHERE regret_id = ?");
     $stmt->bind_param("i", $regretId);
@@ -32,19 +36,23 @@ function delete_story_as_admin(mysqli $conn, int $regretId): string
         $stmt = $conn->prepare("DELETE FROM regrets WHERE regret_id = ?");
         $stmt->bind_param("i", $regretId);
         $stmt->execute();
+        $deleted = $stmt->affected_rows === 1;
         $stmt->close();
+
+        if (!$deleted) {
+            throw new RuntimeException("Story was not deleted.");
+        }
+
+        notify_cleanup_for_link($conn, "regret.php?id=" . $regretId);
 
         // Tell the author what happened
         $ownerId = (int) $story["user_id"];
         $note = 'Your story "' . mb_strimwidth($story["title"], 0, 80, "...")
             . '" was removed by an administrator.';
-
-        $stmt = $conn->prepare("INSERT INTO notifications (user_id, message) VALUES (?, ?)");
-        $stmt->bind_param("is", $ownerId, $note);
-        $stmt->execute();
-        $stmt->close();
+        notify_user($conn, $ownerId, $note, "my_regrets.php");
 
         $conn->commit();
+        audit_log($conn, $adminId, "story_delete", "regret", $regretId, mb_strimwidth($story["title"], 0, 100, "..."));
 
         return "deleted";
     } catch (Throwable $e) {
@@ -79,21 +87,40 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if ($action === "delete") {
         if (csrf_valid() && $regretId && $regretId > 0) {
-            $result = delete_story_as_admin($conn, $regretId);
+            $result = delete_story_as_admin($conn, $regretId, $adminId);
         }
     } elseif (
         csrf_valid() &&
         $regretId && $regretId > 0 &&
         in_array($status, ["published", "hidden"], true)
     ) {
-        $stmt = $conn->prepare("UPDATE regrets SET status = ? WHERE regret_id = ?");
-        $stmt->bind_param("si", $status, $regretId);
+        $infoStmt = $conn->prepare("SELECT user_id, title, status FROM regrets WHERE regret_id = ?");
+        $infoStmt->bind_param("i", $regretId);
+        $infoStmt->execute();
+        $storyRow = $infoStmt->get_result()->fetch_assoc();
+        $infoStmt->close();
 
-        if ($stmt->execute()) {
-            $result = $status;
+        if ($storyRow) {
+            $stmt = $conn->prepare("UPDATE regrets SET status = ? WHERE regret_id = ?");
+            $stmt->bind_param("si", $status, $regretId);
+
+            if ($stmt->execute()) {
+                $result = $status;
+                audit_log($conn, $adminId, "story_" . $status, "regret", $regretId, mb_strimwidth($storyRow["title"], 0, 100, "..."));
+
+                // Notify author when hiding a previously published story
+                if ($status === "hidden" && $storyRow["status"] !== "hidden") {
+                    notify_user(
+                        $conn,
+                        (int) $storyRow["user_id"],
+                        'Your story "' . mb_strimwidth($storyRow["title"], 0, 80, "...") . '" was hidden by an administrator.',
+                        "my_regrets.php"
+                    );
+                }
+            }
+
+            $stmt->close();
         }
-
-        $stmt->close();
     }
 
     $conn->close();
@@ -107,43 +134,60 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 $message = $messages[$_GET["msg"] ?? ""] ?? "";
 $messageIsError = ($_GET["msg"] ?? "") === "error";
 
-// ---------- Get stories ----------
-$sql = "SELECT
-            r.regret_id,
-            r.title,
-            r.status,
-            r.created_at,
-            u.name AS author_name,
-            c.category_name
-        FROM regrets r
-        JOIN users u ON r.user_id = u.user_id
-        JOIN categories c ON r.category_id = c.category_id
-        WHERE 1 = 1";
+// ---------- Get stories (with pagination) ----------
+$whereSql = " FROM regrets r
+              JOIN users u ON r.user_id = u.user_id
+              JOIN categories c ON r.category_id = c.category_id
+              WHERE 1 = 1";
 
 $types = "";
 $params = [];
 
 if ($filter !== "all") {
-    $sql .= " AND r.status = ?";
+    $whereSql .= " AND r.status = ?";
     $types .= "s";
     $params[] = $filter;
 }
 
 if ($search !== "") {
     $like = "%" . addcslashes($search, "%_\\") . "%";
-    $sql .= " AND (r.title LIKE ? OR u.name LIKE ?)";
+    $whereSql .= " AND (r.title LIKE ? OR u.name LIKE ?)";
     $types .= "ss";
     array_push($params, $like, $like);
 }
 
-$sql .= " ORDER BY r.created_at DESC LIMIT 200";
+$perPage = 25;
+$pageNum = max(1, (int) (filter_input(INPUT_GET, "page", FILTER_VALIDATE_INT) ?: 1));
+
+$countStmt = $conn->prepare("SELECT COUNT(*)" . $whereSql);
+if ($params) {
+    $countStmt->bind_param($types, ...$params);
+}
+$countStmt->execute();
+$totalRows = (int) $countStmt->get_result()->fetch_row()[0];
+$countStmt->close();
+
+$totalPages = max(1, (int) ceil($totalRows / $perPage));
+if ($pageNum > $totalPages) {
+    $pageNum = $totalPages;
+}
+$offset = ($pageNum - 1) * $perPage;
+
+$sql = "SELECT
+            r.regret_id,
+            r.title,
+            r.status,
+            r.created_at,
+            u.name AS author_name,
+            c.category_name"
+     . $whereSql
+     . " ORDER BY r.created_at DESC LIMIT ? OFFSET ?";
+
+$pageTypes = $types . "ii";
+$pageParams = array_merge($params, [$perPage, $offset]);
 
 $stmt = $conn->prepare($sql);
-
-if ($params) {
-    $stmt->bind_param($types, ...$params);
-}
-
+$stmt->bind_param($pageTypes, ...$pageParams);
 $stmt->execute();
 $stories = $stmt->get_result();
 ?>
@@ -153,6 +197,7 @@ $stories = $stmt->get_result();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Stories | Regret Exchange</title>
+    <?php require __DIR__ . "/includes/social_meta.php"; ?>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -282,6 +327,20 @@ $stories = $stmt->get_result();
                     </tbody>
                 </table>
             </div>
+
+            <?php if ($totalPages > 1): ?>
+                <nav class="admin-tabs" style="justify-content:center;margin-top:20px;" aria-label="Pagination">
+                    <?php if ($pageNum > 1): ?>
+                        <a href="<?= htmlspecialchars(page_url("admin_stories.php", ["status" => $filter, "q" => $search], $pageNum - 1)) ?>">&larr; Prev</a>
+                    <?php endif; ?>
+                    <?php for ($p = max(1, $pageNum - 2); $p <= min($totalPages, $pageNum + 2); $p++): ?>
+                        <a class="<?= $p === $pageNum ? "active" : "" ?>" href="<?= htmlspecialchars(page_url("admin_stories.php", ["status" => $filter, "q" => $search], $p)) ?>"><?= $p ?></a>
+                    <?php endfor; ?>
+                    <?php if ($pageNum < $totalPages): ?>
+                        <a href="<?= htmlspecialchars(page_url("admin_stories.php", ["status" => $filter, "q" => $search], $pageNum + 1)) ?>">Next &rarr;</a>
+                    <?php endif; ?>
+                </nav>
+            <?php endif; ?>
 
         <?php else: ?>
 

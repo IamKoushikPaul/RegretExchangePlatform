@@ -18,20 +18,19 @@ try {
     $pendingReports = 0;
 }
 
-$adminLinks = [
-    ["admin_statistics.php", "Overview"],
-    ["admin_stories.php",    "Stories"],
-    ["admin_comments.php",   "Comments"],
-    ["admin_users.php",      "Users"],
-    ["admin_reports.php",    "Reports"],
-    ["admin_categories.php", "Categories"],
-    ["admin_announcements.php", "Announcements"],
-];
+require_once __DIR__ . "/csrf.php";
 
-// The activity log link appears only when that page exists
-if (file_exists(__DIR__ . "/../admin_logs.php")) {
-    $adminLinks[] = ["admin_logs.php", "Activity Log"];
-}
+$adminLinks = [
+    ["admin_statistics.php",    "Overview"],
+    ["admin_stories.php",       "Stories"],
+    ["admin_comments.php",      "Comments"],
+    ["admin_feed.php",          "Feed"],
+    ["admin_users.php",         "Users"],
+    ["admin_reports.php",       "Reports"],
+    ["admin_categories.php",    "Categories"],
+    ["admin_announcements.php", "Announcements"],
+    ["admin_logs.php",          "Activity Log"],
+];
 ?>
 <link
     rel="stylesheet"
@@ -73,7 +72,12 @@ if (file_exists(__DIR__ . "/../admin_logs.php")) {
 
     <div class="admin-menu admin-menu-bottom">
         <a href="dashboard.php"><span class="menu-label">Back to site</span></a>
-        <a href="logout.php"><span class="menu-label">Logout</span></a>
+        <form method="POST" action="logout.php" style="margin:0;">
+            <?= csrf_field() ?>
+            <button type="submit" style="width:100%;text-align:left;background:none;border:none;padding:11px 14px;border-radius:12px;color:#fecdd3;font:inherit;font-size:15px;font-weight:600;cursor:pointer;">
+                <span class="menu-label">Logout</span>
+            </button>
+        </form>
     </div>
 
 </aside>

@@ -1,0 +1,25 @@
+# Disable directory listing
+Options -Indexes
+
+# Protect sensitive files and backups
+<FilesMatch "\.(sql|md|log|env|ini|bak|swp|example\.php)$">
+    Require all denied
+</FilesMatch>
+
+# Restrict test_db.php to localhost only
+<Files "test_db.php">
+    Require local
+</Files>
+
+# Block direct access to dotfiles
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Security headers (when mod_headers is enabled)
+<IfModule mod_headers.c>
+    Header always set X-Frame-Options "DENY"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+</IfModule>

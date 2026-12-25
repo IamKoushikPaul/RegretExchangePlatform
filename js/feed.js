@@ -269,8 +269,6 @@
     }
 
     // ================= Post actions (like, comment, save, share, delete) =================
-    function timeAgoNode() { return document.createElement("span"); }
-
     function buildComment(c) {
         var row = document.createElement("div");
         row.className = "fd-comment";
@@ -573,7 +571,8 @@
                     var card = holder.firstElementChild;
 
                     // a card may already be on the page (new cards shift the pages)
-                    if (list.querySelector('[data-key="' + card.dataset.key + '"]')) { card.remove(); }
+                    var key = (window.CSS && CSS.escape) ? CSS.escape(card.dataset.key || "") : (card.dataset.key || "").replace(/"/g, "");
+                    if (list.querySelector('[data-key="' + key + '"]')) { card.remove(); }
                     else { list.appendChild(card); }
                 }
 

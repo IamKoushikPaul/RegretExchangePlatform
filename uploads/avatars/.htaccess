@@ -1,3 +1,15 @@
-<FilesMatch "\.(php|phtml|phar)$">
+Options -Indexes
+
+<FilesMatch "\.(php|php[0-9]|phtml|pht|phar|inc|htaccess|htpasswd|cgi|pl|py|sh|svg)$">
     Require all denied
 </FilesMatch>
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
