@@ -5,6 +5,35 @@
 
 require_once __DIR__ . "/session.php";
 
+// Load .env for local/dev setups where environment variables aren't configured.
+$envPath = dirname(__DIR__) . "/.env";
+if (is_readable($envPath)) {
+    $lines = file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    if ($lines !== false) {
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if ($line === "" || str_starts_with($line, "#") || strpos($line, "=") === false) {
+                continue;
+            }
+            [$key, $value] = explode("=", $line, 2);
+            $key = trim($key);
+            $value = trim($value);
+            if ($value !== "" && strlen($value) >= 2) {
+                $first = $value[0];
+                $last = substr($value, -1);
+                if (($first === '"' && $last === '"') || ($first === "'" && $last === "'")) {
+                    $value = substr($value, 1, -1);
+                }
+            }
+            if ($key !== "" && getenv($key) === false && !isset($_ENV[$key])) {
+                putenv($key . "=" . $value);
+                $_ENV[$key] = $value;
+                $_SERVER[$key] = $value;
+            }
+        }
+    }
+}
+
 $host     = getenv("DB_HOST")     ?: "localhost";
 $username = getenv("DB_USERNAME") ?: "root";
 $password = getenv("DB_PASSWORD") ?: "";
